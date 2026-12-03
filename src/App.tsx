@@ -2,19 +2,18 @@ import { useLayoutEffect, useReducer, useRef, useState, useEffect } from "react"
 import { Icon, type IconName } from "./components/Icon.tsx";
 import { Wordplay } from "./components/Wordplay.tsx";
 import { SceneView } from "./components/SceneView.tsx";
-import { Inspection, Notebook } from "./components/Notebook.tsx";
+import { Inspection, Notebook, WorkingArrangement } from "./components/Notebook.tsx";
 import { IslandMap } from "./components/IslandMap.tsx";
 import { Mechanism } from "./components/Mechanism.tsx";
 import { Photograph } from "./components/Photograph.tsx";
 import { Hints } from "./components/Hints.tsx";
 import { Modal, type ModalView } from "./components/Modal.tsx";
-import type { SceneId } from "./game/content.ts";
+import { clues, type ClueId, type SceneId } from "./game/content.ts";
 import { hasProgress, loadProgress, progressReducer, saveProgress } from "./game/progress.ts";
-import { scenes } from "./game/scenes.ts";
 import { useIslandAudio } from "./game/audio.ts";
 
-type PanelName = "journal" | "map" | "hints" | "settings" | "inspection" | "mechanism" | "photograph" | "resume" | "restart";
-type Panel = { name: PanelName; parent?: Panel };
+type PanelName = "journal" | "map" | "hints" | "settings" | "mechanism" | "photograph" | "resume" | "restart";
+type Panel = { name: PanelName; parent?: Panel } | { name: "inspection"; record: ClueId; parent?: Panel };
 
 function ToolButton({ name, icon, onClick, pressed, count, compact }: {
   name: string;
@@ -42,6 +41,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const { phase, sound, highlight } = progress;
   const scene = progress.phase === "gate" ? null : progress.scene;
+  const completion = progress.phase === "photograph" ? progress.completion : undefined;
   const hintGroup = phase === "gate" ? "wordplay" : phase === "exploration" ? "adventure" : null;
   const audio = useIslandAudio(sound, scene === "dock" || scene === "observatory");
 
@@ -69,7 +69,10 @@ export default function App() {
   }
   function close() {
     setPanel(panel?.parent ?? null);
-    if (panel?.name === "resume") requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    if (panel?.name === "resume") {
+      dispatch({ type: "acknowledge-revision" });
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    }
   }
   function navigate(next: SceneId) {
     dispatch({ type: "navigate", scene: next });
@@ -79,10 +82,9 @@ export default function App() {
     if (!sound) audio.begin();
     dispatch({ type: "sound", enabled: !sound });
   }
-  function inspect() {
-    if (scene === null) return;
-    dispatch({ type: "discover", record: scenes[scene].inspection.record });
-    open("inspection");
+  function inspect(record: ClueId) {
+    dispatch({ type: "discover", record });
+    setPanel({ name: "inspection", record });
   }
   function openCurtain() {
     setPanel(null);
@@ -105,7 +107,9 @@ export default function App() {
       case "resume":
         return { key: "resume", title: "Welcome back", size: "small", content: (
           <>
-            <p>Pick up where you left off.</p>
+            <p>{progress.phase === "exploration" && progress.revisionPending
+              ? "The curtain puzzle has been revised. Your wordplay notes and room were saved. Look for new records around the island."
+              : "Pick up where you left off."}</p>
             <div className="modal-actions">
               <button className="button button-wine" type="button" onClick={close}>Continue</button>
               <button className="button button-paper" type="button" onClick={() => open("restart", true)}>Restart</button>
@@ -139,17 +143,21 @@ export default function App() {
       case "map":
         return scene && { key: "map", title: "Island map", content: <IslandMap current={scene} onNavigate={navigate} /> };
       case "journal":
-        return { key: "journal", title: "The keeper’s journal", size: "wide", content: <Notebook records={progress.records} /> };
+        return {
+          key: "journal", title: "The keeper’s journal", size: "wide",
+          headerContent: completion !== "legacy" && <WorkingArrangement arrangement={progress.arrangement} />,
+          content: <Notebook records={progress.records} notes={progress.journalNotes}
+            onNotesChange={(value) => dispatch({ type: "journal-note", value })} />,
+        };
       case "inspection": {
-        if (!scene) return null;
-        const info = scenes[scene].inspection;
-        return { key: "inspection", title: info.title, variant: scene === "observatory" ? "plate" : "paper",
-          content: <Inspection record={info.record} /> };
+        const info = clues[panel.record];
+        return { key: panel.record, title: info.title, variant: info.material ?? "paper",
+          content: <Inspection record={panel.record} /> };
       }
       case "mechanism":
         return { key: "mechanism", title: "The curtain mechanism", variant: "brass", size: "wide", content: (
-          <Mechanism dials={progress.dials} complete={phase === "photograph"} onRotate={(index, direction) => {
-            dispatch({ type: "rotate", index, direction });
+          <Mechanism arrangement={progress.arrangement} completion={completion} onSelect={(index, symbol) => {
+            dispatch({ type: "select-symbol", index, symbol });
             audio.cue("click");
           }} onActivate={openCurtain} onJournal={() => open("journal", true)}
             onHints={() => open("hints", true)} onPhotograph={() => open("photograph", true)} />
@@ -184,7 +192,7 @@ export default function App() {
       {progress.phase === "gate" ? (
         <Wordplay notes={progress.notes} dispatch={dispatch} headingRef={heading} key={restartCount} />
       ) : (
-        <SceneView sceneId={progress.scene} phase={progress.phase} highlight={highlight} headingRef={heading}
+        <SceneView sceneId={progress.scene} phase={progress.phase} records={progress.records} highlight={highlight} headingRef={heading}
           onInspect={inspect} onNavigate={navigate} onConsole={() => open("mechanism")} onPhotograph={() => open("photograph")}
           onSkip={() => dispatch({ type: "finish-curtain" })} />
       )}

@@ -1,26 +1,41 @@
-import { doorPassword, experiments, symbols, type DialSequence } from "./content.ts";
+import { clueIds, clues, doorPassword, positionNumbers, symbols, type ClueRule, type TheatreSymbol } from "./content.ts";
 
 export function opensDoor(input: string) {
   return input.trim().toUpperCase() === doorPassword;
 }
 
-export function scoreExperiment(candidate: DialSequence, attempt: DialSequence) {
-  const inPlace = attempt.filter((symbol, index) => candidate[index] === symbol).length;
-  const shared = attempt.filter((symbol) => candidate.includes(symbol)).length;
-  return { green: inPlace, amber: shared - inPlace };
+export function isTheatreSymbol(value: unknown): value is TheatreSymbol {
+  return symbols.some((symbol) => symbol === value);
 }
 
-export function evaluateDials(dials: DialSequence): "duplicate" | "incorrect" | "correct" {
-  if (new Set(dials).size !== dials.length) return "duplicate";
+export function satisfiesClue(arrangement: readonly TheatreSymbol[], rule: ClueRule): boolean {
+  switch (rule.kind) {
+    case "absent":
+      return !arrangement.includes(rule.symbol);
+    case "not-at": {
+      const index = arrangement.indexOf(rule.symbol);
+      return index !== -1 && index !== rule.position - 1;
+    }
+    case "between": {
+      const middle = arrangement.indexOf(rule.middle);
+      const [left, right] = rule.ends.map((symbol) => arrangement.indexOf(symbol));
+      return middle !== -1 && left !== -1 && right !== -1
+        && Math.min(left, right) < middle && middle < Math.max(left, right);
+    }
+  }
 
-  const fitsRecords = Object.values(experiments).every(({ attempt, green, amber }) => {
-    const score = scoreExperiment(dials, attempt);
-    return score.green === green && score.amber === amber;
-  });
-  return fitsRecords ? "correct" : "incorrect";
+  const [first, second] = rule.symbols.map((symbol) => arrangement.indexOf(symbol));
+  if (first === -1 || second === -1) return false;
+  if (rule.kind === "before") return first < second;
+  const distance = Math.abs(first - second);
+  return rule.kind === "adjacent" ? distance === 1 : distance > 1;
 }
 
-export function rotateSymbol(symbol: DialSequence[number], direction: -1 | 1) {
-  const index = (symbols.indexOf(symbol) + direction + symbols.length) % symbols.length;
-  return symbols[index];
+export function evaluateArrangement(value: unknown): "incomplete" | "invalid" | "duplicate" | "incorrect" | "correct" {
+  if (!Array.isArray(value) || value.length !== positionNumbers.length) return "invalid";
+  const arrangement: readonly unknown[] = value;
+  if (arrangement.includes(null) || arrangement.includes(undefined)) return "incomplete";
+  if (!arrangement.every(isTheatreSymbol)) return "invalid";
+  if (new Set(arrangement).size !== arrangement.length) return "duplicate";
+  return clueIds.every((id) => satisfiesClue(arrangement, clues[id].rule)) ? "correct" : "incorrect";
 }

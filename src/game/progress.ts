@@ -1,12 +1,15 @@
 import {
-  hints, initialDials, principalCast, recordIds, sceneIds, symbols, understudies,
-  type DialSequence, type HintGroup, type PairLabel, type RecordId, type SceneId,
+  clueIds, clues, hints, positionNumbers, principalCast, sceneIds, understudies,
+  type Arrangement, type ClueId, type HintGroup, type PairLabel, type SceneId, type TheatreSymbol,
 } from "./content.ts";
-import { evaluateDials, opensDoor, rotateSymbol } from "./puzzles.ts";
+import { evaluateArrangement, isTheatreSymbol, opensDoor } from "./puzzles.ts";
 
-export const storageKey = "quiet-theatre.progress.v1";
-const version = 1;
+export const storageKey = "quiet-theatre.progress.v2";
+const legacyStorageKey = "quiet-theatre.progress.v1";
+const version = 2;
+const legacySolution = ["KEY", "BELL", "STAR", "ROSE"] as const;
 export const noteLimit = 20;
+export const journalNoteLimit = 2000;
 
 type Notes = {
   principals: string[];
@@ -17,8 +20,9 @@ type Notes = {
 type Common = {
   version: typeof version;
   notes: Notes;
-  records: RecordId[];
-  dials: DialSequence;
+  records: ClueId[];
+  arrangement: Arrangement;
+  journalNotes: string;
   hintCounts: Record<HintGroup, number>;
   sound: boolean;
   highlight: boolean;
@@ -26,7 +30,8 @@ type Common = {
 
 export type Progress = Common & (
   | { phase: "gate" }
-  | { phase: "exploration" | "photograph"; scene: SceneId }
+  | { phase: "exploration"; scene: SceneId; revisionPending?: boolean }
+  | { phase: "photograph"; scene: SceneId; completion: "current" | "legacy" }
   | { phase: "mechanism-complete"; scene: "theatre" }
 );
 
@@ -35,8 +40,10 @@ export type ProgressAction =
   | { type: "pair"; index: number; value: PairLabel | "" }
   | { type: "unlock"; password: string }
   | { type: "navigate"; scene: SceneId }
-  | { type: "discover"; record: RecordId }
-  | { type: "rotate"; index: number; direction: 1 | -1 }
+  | { type: "discover"; record: ClueId }
+  | { type: "select-symbol"; index: number; symbol: TheatreSymbol }
+  | { type: "journal-note"; value: string }
+  | { type: "acknowledge-revision" }
   | { type: "activate" }
   | { type: "finish-curtain" }
   | { type: "hint"; group: HintGroup }
@@ -52,7 +59,7 @@ export function newProgress(): Progress {
       understudies: understudies.map(() => ""),
       pairs: principalCast.map(() => ""),
     },
-    records: [], dials: initialDials,
+    records: [], arrangement: positionNumbers.map(() => null), journalNotes: "",
     hintCounts: { wordplay: 0, adventure: 0 },
     sound: false, highlight: false,
   };
@@ -80,20 +87,26 @@ export function progressReducer(state: Progress, action: ProgressAction): Progre
         ? { ...state, scene: action.scene }
         : state;
     case "discover":
-      return state.phase === "gate" || state.records.includes(action.record)
-        ? state
-        : { ...state, records: [...state.records, action.record] };
-    case "rotate": {
-      if (state.phase !== "exploration" || state.scene !== "theatre") return state;
-      const [first, second, third, fourth] = state.dials.with(action.index, rotateSymbol(state.dials[action.index], action.direction));
-      return { ...state, dials: [first, second, third, fourth] };
-    }
+      return (state.phase === "exploration" || state.phase === "photograph")
+        && clues[action.record].scene === state.scene && !state.records.includes(action.record)
+        ? { ...state, records: [...state.records, action.record] }
+        : state;
+    case "select-symbol":
+      return state.phase === "exploration" && state.scene === "theatre"
+        ? { ...state, arrangement: state.arrangement.with(action.index, action.symbol) }
+        : state;
+    case "journal-note":
+      return { ...state, journalNotes: action.value.slice(0, journalNoteLimit) };
+    case "acknowledge-revision":
+      return state.phase === "exploration" && state.revisionPending
+        ? { ...state, revisionPending: false }
+        : state;
     case "activate":
-      return state.phase === "exploration" && state.scene === "theatre" && evaluateDials(state.dials) === "correct"
+      return state.phase === "exploration" && state.scene === "theatre" && evaluateArrangement(state.arrangement) === "correct"
         ? { ...state, phase: "mechanism-complete", scene: "theatre" }
         : state;
     case "finish-curtain":
-      return state.phase === "mechanism-complete" ? { ...state, phase: "photograph" } : state;
+      return state.phase === "mechanism-complete" ? { ...state, phase: "photograph", completion: "current" } : state;
     case "hint":
       return {
         ...state,
@@ -132,7 +145,8 @@ export function decodeProgress(raw: string): Progress {
   } catch {
     return fresh;
   }
-  if (saved.version !== version) return fresh;
+  const legacy = saved.version === 1;
+  if (!legacy && saved.version !== version) return fresh;
 
   const notes = object(saved.notes);
   const pairLabels = understudies.map(({ label }) => label);
@@ -156,7 +170,7 @@ export function decodeProgress(raw: string): Progress {
     },
     hintCounts: {
       wordplay: readHintCount("wordplay"),
-      adventure: readHintCount("adventure"),
+      adventure: legacy ? 0 : readHintCount("adventure"),
     },
     sound: saved.sound === true,
     highlight: saved.highlight === true,
@@ -166,22 +180,40 @@ export function decodeProgress(raw: string): Progress {
     return { ...progress, phase: "gate" };
   }
 
-  const savedRecords: unknown[] = Array.isArray(saved.records) ? saved.records : [];
-  const savedDials: unknown[] = Array.isArray(saved.dials) ? saved.dials : [];
-  const readDial = (index: number) => {
-    const dial = savedDials[index];
-    return isChoice(symbols, dial) ? dial : initialDials[index];
-  };
-  const dials: DialSequence = [readDial(0), readDial(1), readDial(2), readDial(3)];
   const scene = isChoice(sceneIds, saved.scene) ? saved.scene : "dock";
-  const records = recordIds.filter((record) => savedRecords.includes(record));
-  const phase = saved.phase !== "exploration" && evaluateDials(dials) === "correct" ? "photograph" : "exploration";
-  return { ...progress, phase, scene, records, dials };
+  if (legacy) {
+    const dials: unknown[] = Array.isArray(saved.dials) ? saved.dials : [];
+    const completed = saved.phase !== "exploration" && dials.length === legacySolution.length
+      && legacySolution.every((symbol, index) => dials[index] === symbol);
+    return completed
+      ? { ...progress, phase: "photograph", completion: "legacy", scene: saved.phase === "mechanism-complete" ? "theatre" : scene }
+      : { ...progress, phase: "exploration", scene, revisionPending: true };
+  }
+
+  const savedRecords: unknown[] = Array.isArray(saved.records) ? saved.records : [];
+  const savedArrangement: unknown[] = Array.isArray(saved.arrangement) ? saved.arrangement : [];
+  const island = {
+    ...progress,
+    records: clueIds.filter((record) => savedRecords.includes(record)),
+    arrangement: positionNumbers.map((position) => {
+      const symbol = savedArrangement[position - 1];
+      return isTheatreSymbol(symbol) ? symbol : null;
+    }),
+    journalNotes: typeof saved.journalNotes === "string" ? saved.journalNotes.slice(0, journalNoteLimit) : "",
+  };
+  if (saved.phase === "photograph" && saved.completion === "legacy") {
+    return { ...island, phase: "photograph", completion: "legacy", scene };
+  }
+  if (saved.phase !== "exploration" && evaluateArrangement(saved.arrangement) === "correct") {
+    return { ...island, phase: "photograph", completion: "current", scene: saved.phase === "mechanism-complete" ? "theatre" : scene };
+  }
+  return { ...island, phase: "exploration", scene, revisionPending: saved.revisionPending === true };
 }
 
 export function loadProgress(): Progress {
   try {
-    const saved = window.localStorage.getItem(storageKey);
+    const storage = window.localStorage;
+    const saved = storage.getItem(storageKey) ?? storage.getItem(legacyStorageKey);
     return saved ? decodeProgress(saved) : newProgress();
   } catch {
     return newProgress();
@@ -190,8 +222,10 @@ export function loadProgress(): Progress {
 
 export function saveProgress(state: Progress) {
   try {
-    if (hasProgress(state)) window.localStorage.setItem(storageKey, JSON.stringify(state));
-    else window.localStorage.removeItem(storageKey);
+    const storage = window.localStorage;
+    if (hasProgress(state)) storage.setItem(storageKey, JSON.stringify(state));
+    else storage.removeItem(storageKey);
+    storage.removeItem(legacyStorageKey);
   } catch {
     // The current session can continue in memory if storage is unavailable.
   }

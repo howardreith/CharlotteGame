@@ -6,6 +6,7 @@ export type ModalView = {
   title: string;
   variant?: "paper" | "brass" | "plate" | "photograph";
   size?: "small" | "wide";
+  headerContent?: ReactNode;
   content: ReactNode;
 };
 
@@ -40,10 +41,13 @@ export function Modal({ view, onClose }: { view: ModalView | null; onClose: () =
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       {view && (
         <div className="modal-inner">
-          <header className="modal-header">
-            <h2 id="modal-heading" ref={heading} tabIndex={-1}>{view.title}</h2>
-            <button className="icon-button close-button" type="button" onClick={onClose} aria-label="Close dialog"><Icon name="close" /></button>
-          </header>
+          <div className="modal-top">
+            <header className="modal-header">
+              <h2 id="modal-heading" ref={heading} tabIndex={-1}>{view.title}</h2>
+              <button className="icon-button close-button" type="button" onClick={onClose} aria-label="Close dialog"><Icon name="close" /></button>
+            </header>
+            {view.headerContent}
+          </div>
           <div className="modal-body">{view.content}</div>
         </div>
       )}

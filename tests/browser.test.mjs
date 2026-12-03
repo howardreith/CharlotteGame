@@ -5,13 +5,28 @@ import { after, before, test } from "node:test";
 import { chromium, devices } from "playwright";
 import sharp from "sharp";
 import { build, preview } from "vite";
+import { clueIds, clues, hints, symbols } from "../src/game/content.ts";
 import { checkPhotograph } from "../tools/check-photograph.mjs";
 
 const review = resolve("test-results/review");
-const saveKey = "quiet-theatre.progress.v1";
+const saveKey = "quiet-theatre.progress.v2";
+const legacySaveKey = "quiet-theatre.progress.v1";
 const original = new URL("../public/photograph.jpg", import.meta.url);
 const servers = [];
-const solution = ["KEY", "BELL", "STAR", "ROSE"];
+const solution = ["MOON", "KEY", "MASK", "ROSE", "BELL", "STAR"];
+const phoneWidths = [320, 360, 390];
+const inspectionActions = {
+  D1: "Open the wooden chest",
+  D2: "Read the keeper’s journal",
+  D3: "Unfold the lantern note",
+  L1: "Read the prompt book",
+  L2: "Open the catalogue drawer",
+  O1: "Inspect the telescope collar",
+  O2: "Read the calibration plate",
+  O3: "Open the instrument drawer",
+  T1: "Read the coupling plate",
+  T2: "Open the box-keeper’s note",
+};
 let browser;
 let rootUrl;
 let projectUrl;
@@ -76,34 +91,89 @@ async function screenshot(page, file) {
   await page.screenshot({ path: join(review, file), fullPage: true, animations: "disabled" });
 }
 
-async function chooseDials(page, sequence, touch = false) {
+function operate(control, touch) {
+  return touch ? control.tap() : control.press("Enter");
+}
+
+const position = (page, index) => dialog(page).getByRole("button", { name: new RegExp(`^Position ${index + 1}, `) });
+const palette = (page) => dialog(page).getByRole("region", { name: /Choose an emblem for position/ });
+
+async function chooseArrangement(page, sequence, touch = false) {
   for (const [index, symbol] of sequence.entries()) {
-    const position = dialog(page).getByRole("button", { name: new RegExp(`^Dial ${index + 1}, `) });
-    for (let turn = 0; turn <= 5; turn += 1) {
-      const selected = (await position.getAttribute("aria-label")).split(", ")[1];
-      if (selected === symbol) break;
-      assert.ok(turn < 5, `Dial ${index + 1} did not reach ${symbol}`);
-      if (touch) await position.tap();
-      else await position.click();
-    }
+    const control = position(page, index);
+    if ((await control.getAttribute("aria-label")).endsWith(`, ${symbol}`)) continue;
+    await operate(control, touch);
+    await operate(button(palette(page), symbol), touch);
   }
 }
 
-async function checkDials(page, sequence) {
+async function checkArrangement(page, sequence) {
   for (const [index, symbol] of sequence.entries()) {
-    assert.ok(await button(dialog(page), `Dial ${index + 1}, ${symbol}`).isVisible());
+    assert.equal(await position(page, index).getAttribute("aria-label"), `Position ${index + 1}, ${symbol ?? "empty"}`);
   }
 }
 
-async function inspect(page, action, experiment, symbols, inPlace, elsewhere) {
-  await button(tooltip(page), action).click();
-  const record = dialog(page).getByRole("region", { name: `Experiment ${experiment}`, exact: true });
-  await record.waitFor();
-  assert.deepEqual(await record.getByRole("listitem").allTextContents(), symbols);
-  assert.ok(await record.getByText(`${inPlace} in place`, { exact: true }).isVisible());
-  assert.ok(await record.getByText(`${elsewhere} elsewhere`, { exact: true }).isVisible());
+async function inspect(page, id, touch = false) {
+  const action = inspectionActions[id];
+  await operate(button(tooltip(page), action), touch);
+  await dialog(page).getByRole("heading", { name: clues[id].title, exact: true }).waitFor();
+  assert.ok(await dialog(page).getByText(clues[id].text, { exact: true }).isVisible());
+  assert.ok(await dialog(page).getByText(clues[id].source, { exact: true }).isVisible());
   assert.ok(await dialog(page).getByText("Copied to your journal.").isVisible());
-  await closeDialog(page);
+  if (touch) await button(dialog(page), "Close dialog").tap();
+  else {
+    await closeDialog(page);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), action);
+  }
+}
+
+async function checkArtworkTargets(page) {
+  const art = page.locator(".scene-artwork");
+  for (const width of phoneWidths) {
+    await page.setViewportSize({ width, height: 740 });
+    await assertNoHorizontalOverflow(page);
+    const failures = await art.evaluate((element) => {
+      const frame = element.getBoundingClientRect();
+      const targets = Array.from(element.querySelectorAll("button")).map((button) => ({
+        button, name: button.getAttribute("aria-label"), box: button.getBoundingClientRect(),
+      }));
+      const failures = [];
+      for (const [index, { button, name, box }] of targets.entries()) {
+        if (box.width < 44 || box.height < 44) failures.push(`${name} is smaller than 44px`);
+        if (box.left < frame.left || box.right > frame.right || box.top < frame.top || box.bottom > frame.bottom) {
+          failures.push(`${name} extends beyond the artwork`);
+        }
+        for (const { name: other, box: otherBox } of targets.slice(index + 1)) {
+          if (Math.min(box.right, otherBox.right) - Math.max(box.left, otherBox.left) > 0.5
+            && Math.min(box.bottom, otherBox.bottom) - Math.max(box.top, otherBox.top) > 0.5) {
+            failures.push(`${name} overlaps ${other}`);
+          }
+        }
+        for (const [x, y] of [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]]) {
+          const hit = document.elementFromPoint(box.left + box.width * x, box.top + box.height * y);
+          if (!button.contains(hit)) failures.push(`${name} cannot be tapped at (${x}, ${y})`);
+        }
+      }
+      return failures;
+    });
+    assert.deepEqual(failures, [], `Artwork controls at ${width}px in ${await page.locator("h1").innerText()}`);
+  }
+}
+
+async function checkPhonePositions(page) {
+  for (const width of phoneWidths) {
+    await page.setViewportSize({ width, height: 740 });
+    await assertNoHorizontalOverflow(page);
+    const positions = await dialog(page).getByRole("list", { name: "Positions 1 through 6" })
+      .getByRole("listitem").evaluateAll((items) => items.map((item) => {
+        const face = item.querySelector(".position-face").getBoundingClientRect();
+        return { number: item.querySelector(".position-number").textContent, x: face.x, y: face.y, width: face.width, height: face.height };
+      }));
+    assert.deepEqual(positions.map(({ number }) => number), ["1", "2", "3", "4", "5", "6"]);
+    for (const item of positions) assert.ok(item.width >= 44 && item.height >= 44);
+    assert.deepEqual(positions.map(({ y }) => y), [positions[0].y, positions[0].y, positions[0].y, positions[3].y, positions[3].y, positions[3].y]);
+    assert.ok(positions[0].x < positions[1].x && positions[1].x < positions[2].x && positions[0].y < positions[3].y);
+  }
 }
 
 async function getDownload(page, base, name, touch = false) {
@@ -141,7 +211,7 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await page.goto(projectUrl);
   await heading(page, "The Understudies");
   for (const clue of [
-    "Liquids that are the opposite of acids.",
+    "Substances that neutralize acids.",
     "Control a ship's direction.",
     "A burst of gas and energy from the sun.",
     "A cardboard container, such as for milk.",
@@ -189,67 +259,111 @@ test("desktop production playthrough, reloads and original JPEG at the project b
 
   await screenshot(page, "02-landing-dock.png");
   assert.equal(await page.locator(".scene-frame figcaption").count(), 0);
-  await inspect(page, "Read the dock journal", "I", ["KEY", "BELL", "MOON", "CROWN"], 2, 0);
+  await inspect(page, "D3");
+  await button(tools(page), "Journal").press("Enter");
+  assert.ok(await dialog(page).getByText(/1 of 10 records collected/).isVisible());
+  assert.ok(await dialog(page).getByText("1 of 3 collected · 2 remaining", { exact: true }).isVisible());
+  assert.equal(await dialog(page).getByText(clues.D1.text, { exact: true }).count(), 0);
+  await closeDialog(page);
+  await inspect(page, "D1");
+  await inspect(page, "D2");
+  await inspect(page, "D3"); // Reopening a record should not add a second copy.
   await button(paths(page), "Go to Library").press("Enter");
   await heading(page, "Library");
-  await inspect(page, "Read the archive page", "II", ["CROWN", "STAR", "ROSE", "BELL"], 0, 3);
-  await button(tools(page), "Map").click();
+  await inspect(page, "L2");
+  await inspect(page, "L1");
+  await button(tools(page), "Map").press("Enter");
   assert.ok(await dialog(page).locator('[aria-current="location"]').getByText("Library", { exact: true }).isVisible());
   await closeDialog(page);
-  await button(paths(page), "Go to Observatory").click();
+  await button(paths(page), "Go to Observatory").press("Enter");
   await heading(page, "Observatory");
-  await inspect(page, "Read the calibration plate", "III", ["BELL", "STAR", "CROWN", "KEY"], 0, 3);
+  await inspect(page, "O2");
+  await inspect(page, "O3");
+  await inspect(page, "O1");
 
-  await button(paths(page), "Go to Theatre").click();
+  await button(paths(page), "Go to Theatre").press("Enter");
   await heading(page, "Theatre");
-  await inspect(page, "Read the console card", "IV", ["STAR", "MOON", "CROWN", "KEY"], 0, 2);
-  await button(tools(page), "Journal").click();
-  assert.ok(await dialog(page).getByText("4 of 4 experiments collected").isVisible());
+  await inspect(page, "T2");
+  await inspect(page, "T1");
+  await button(tools(page), "Journal").press("Enter");
+  assert.ok(await dialog(page).getByText(/10 of 10 records collected/).isVisible());
+  assert.deepEqual(await dialog(page).getByRole("heading", { level: 4 }).allTextContents(), clueIds.map((id) => clues[id].title));
   await screenshot(page, "03-journal.png");
-  await page.setViewportSize({ width: 320, height: 740 });
-  await assertNoHorizontalOverflow(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
   await closeDialog(page);
 
-  await button(tooltip(page), "Inspect the curtain mechanism").click();
-  await button(dialog(page), "Dial 1, MOON").focus();
-  await page.keyboard.press("ArrowLeft");
-  await checkDials(page, ["BELL", "CROWN", "BELL", "KEY"]);
-  await button(dialog(page), "Activate").click();
-  assert.ok(await dialog(page).getByText("The mechanism accepts each symbol only once.").isVisible());
-  await checkDials(page, ["BELL", "CROWN", "BELL", "KEY"]);
-
-  const nearMiss = ["KEY", "ROSE", "STAR", "CROWN"];
-  await chooseDials(page, nearMiss);
-  await button(dialog(page), "Activate").click();
-  assert.ok(await dialog(page).getByText("The curtain stays still. Try another arrangement.").isVisible());
-  assert.equal(await dialog(page).getByText(/in place|elsewhere/).count(), 0);
-  await checkDials(page, nearMiss);
-  await button(dialog(page), "Journal").click();
-  assert.ok(await dialog(page).getByText("4 of 4 experiments collected").isVisible());
+  await button(tooltip(page), "Inspect the curtain mechanism").press("Enter");
+  await button(dialog(page), "Activate").press("Enter");
+  assert.ok(await dialog(page).getByText("Choose an emblem for each of the six positions.").isVisible());
+  await position(page, 0).press("Enter");
+  assert.deepEqual(await palette(page).getByRole("button").allTextContents(), [...symbols]);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "KEY");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Position 1, MOON");
+  await position(page, 0).press("Enter");
   await page.keyboard.press("Escape");
-  await checkDials(page, nearMiss);
+  assert.equal(await palette(page).count(), 0);
+  assert.ok(await dialog(page).isVisible());
+
+  const duplicate = ["MOON", "MOON", "MASK", "ROSE", "BELL", "STAR"];
+  await chooseArrangement(page, duplicate);
+  await button(dialog(page), "Activate").press("Enter");
+  assert.ok(await dialog(page).getByText("The mechanism accepts each symbol only once.").isVisible());
+  await checkArrangement(page, duplicate);
+
+  const nearMisses = [
+    ["MOON", "KEY", "CROWN", "ROSE", "BELL", "STAR"],
+    ["MOON", "KEY", "BELL", "ROSE", "MASK", "STAR"],
+  ];
+  for (const nearMiss of nearMisses) {
+    await chooseArrangement(page, nearMiss);
+    await button(dialog(page), "Activate").press("Enter");
+    assert.equal(await dialog(page).getByRole("status").textContent(), "The curtain stays still. Try another arrangement.");
+    await checkArrangement(page, nearMiss);
+  }
+  const working = nearMisses[1];
+  const note = "Compare the possibilities for positions 3 and 5.";
+  await button(dialog(page), "Journal").press("Enter");
+  assert.deepEqual(await dialog(page).locator(".arrangement-preview strong").allTextContents(), working);
+  assert.ok(await dialog(page).getByText(/10 of 10 records collected/).isVisible());
+  await dialog(page).getByLabel("Scratch notes").fill(note);
+  await page.keyboard.press("Escape");
+  await checkArrangement(page, working);
+  await button(dialog(page), "Hints").press("Enter");
+  assert.equal(await dialog(page).getByText(hints.adventure[0], { exact: true }).count(), 0);
+  await button(dialog(page), "Reveal a hint").press("Enter");
+  assert.ok(await dialog(page).getByText(hints.adventure[0], { exact: true }).isVisible());
+  assert.equal(await dialog(page).getByText(hints.adventure[1], { exact: true }).count(), 0);
+  await page.keyboard.press("Escape");
+  await checkArrangement(page, working);
   assert.deepEqual(rewardResponses, []);
   assert.equal(await page.getByRole("link", { name: "Download photograph" }).count(), 0);
 
   await page.reload();
   await button(dialog(page), "Continue").click();
   await heading(page, "Theatre");
-  await button(tooltip(page), "Inspect the curtain mechanism").click();
-  await checkDials(page, nearMiss);
+  await button(tooltip(page), "Inspect the curtain mechanism").press("Enter");
+  await checkArrangement(page, working);
+  await button(dialog(page), "Journal").press("Enter");
+  assert.equal(await dialog(page).getByLabel("Scratch notes").inputValue(), note);
+  await page.keyboard.press("Escape");
+  await button(dialog(page), "Hints").press("Enter");
+  assert.ok(await dialog(page).getByText(hints.adventure[0], { exact: true }).isVisible());
+  await page.keyboard.press("Escape");
 
-  await chooseDials(page, solution);
-  await button(dialog(page), "Activate").click();
+  await chooseArrangement(page, solution);
+  await button(dialog(page), "Activate").press("Enter");
   await button(page, "Skip curtain opening").waitFor();
   await button(tooltip(page), "Inspect the photograph").waitFor();
   assert.equal(await button(tools(page), "Hints").count(), 0);
   await screenshot(page, "08-open-stage.png");
-  await button(tooltip(page), "Inspect the curtain mechanism").click();
+  await button(tooltip(page), "Inspect the curtain mechanism").press("Enter");
   assert.ok(await dialog(page).getByText("The mechanism is engaged. The curtain is open.").isVisible());
   await screenshot(page, "04-completed-mechanism.png");
   await closeDialog(page);
 
-  await button(tooltip(page), "Inspect the photograph").click();
+  await button(tooltip(page), "Inspect the photograph").press("Enter");
   for (const sentence of [
     "Every journey has a destination.",
     "When you stand in the place this photograph points to, your prize awaits.",
@@ -268,7 +382,7 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   assert.deepEqual(errors, []);
 });
 
-test("phone production build with touch, reduced motion, and no required scratch work or discoveries", { timeout: 60_000 }, async (t) => {
+test("phone playthrough and clear artwork hit targets at 320, 360 and 390 pixels", { timeout: 60_000 }, async (t) => {
   const context = await browser.newContext({ ...devices["iPhone 13"], reducedMotion: "reduce", acceptDownloads: true });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -281,16 +395,8 @@ test("phone production build with touch, reduced motion, and no required scratch
   await button(page, "Open the door").tap();
   await heading(page, "Landing dock");
 
-  const dock = button(tooltip(page), "Read the dock journal");
-  const art = await page.getByRole("img", { name: /wooden dock/ }).boundingBox();
-  const mark = await dock.boundingBox();
-  assert.ok(mark.width >= 44 && mark.height >= 44);
-  assert.ok(Math.abs((mark.x + mark.width / 2 - art.x) / art.width - 0.29) < 0.01);
-  assert.ok(Math.abs((mark.y + mark.height / 2 - art.y) / art.height - 0.68) < 0.01);
-  await dock.tap();
-  assert.ok(await dialog(page).getByRole("heading", { name: "Experiment I" }).isVisible());
-  await assertNoHorizontalOverflow(page);
-  await button(dialog(page), "Close dialog").tap();
+  await checkArtworkTargets(page);
+  await inspect(page, "D1", true);
 
   const sound = button(page.getByRole("group", { name: "Preferences" }), "Sound");
   await sound.tap();
@@ -306,16 +412,48 @@ test("phone production build with touch, reduced motion, and no required scratch
 
   await button(paths(page), "Go to Library").tap();
   await heading(page, "Library");
+  await checkArtworkTargets(page);
   await screenshot(page, "09-phone-library.png");
   await button(paths(page), "Go to Landing dock").tap();
   await heading(page, "Landing dock");
   await button(paths(page), "Go to Library").tap();
+  await button(paths(page), "Go to Observatory").tap();
+  await heading(page, "Observatory");
+  await checkArtworkTargets(page);
+  await inspect(page, "O3", true);
   await button(paths(page), "Go to Theatre").tap();
   await heading(page, "Theatre");
+  await checkArtworkTargets(page);
+  await inspect(page, "T1", true);
   await button(tooltip(page), "Inspect the curtain mechanism").tap();
-  await chooseDials(page, solution, true);
-  await screenshot(page, "06-phone-dials.png");
+  await checkPhonePositions(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await position(page, 0).tap();
+  await assertNoHorizontalOverflow(page);
+  const choiceSizes = await palette(page).getByRole("button").evaluateAll((choices) => choices.map((choice) => {
+    const { width, height } = choice.getBoundingClientRect();
+    return [width, height];
+  }));
+  assert.equal(choiceSizes.length, 7);
+  assert.ok(choiceSizes.every(([width, height]) => width >= 44 && height >= 44));
+  await screenshot(page, "11-phone-emblem-picker.png");
+  await button(palette(page), "MOON").tap();
+  await page.setViewportSize({ width: 390, height: 740 });
+  await chooseArrangement(page, solution, true);
+  await screenshot(page, "06-phone-mechanism.png");
+  await button(dialog(page), "Journal").tap();
+  assert.ok(await dialog(page).getByText(/3 of 10 records collected/).isVisible());
+  await screenshot(page, "10-phone-journal.png");
+  await dialog(page).getByRole("heading", { name: "Coupling plate", exact: true }).scrollIntoViewIfNeeded();
+  assert.ok(await dialog(page).locator(".working-arrangement").evaluate((arrangement) => {
+    const { left, top, width, height } = arrangement.getBoundingClientRect();
+    return arrangement.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  }));
+  await button(dialog(page), "Close dialog").tap();
+  await checkArrangement(page, solution);
+
   await button(dialog(page), "Activate").tap();
+  await checkArtworkTargets(page);
   await button(tooltip(page), "Inspect the photograph").tap();
   assert.equal(await button(page, "Skip curtain opening").count(), 0);
   await screenshot(page, "07-phone-photograph.png");
@@ -327,6 +465,18 @@ test("phone production build with touch, reduced motion, and no required scratch
   await popup.waitForLoadState();
   assert.equal(new URL(popup.url()).pathname, "/photograph.jpg");
   assert.ok(await popup.locator("img").evaluate((image) => image.naturalWidth > 0));
+  await popup.close();
+
+  await page.reload();
+  await button(dialog(page), "Continue").tap();
+  await checkArtworkTargets(page);
+  for (const width of phoneWidths) {
+    await page.setViewportSize({ width, height: 740 });
+    await button(tooltip(page), "Inspect the photograph").tap();
+    await assertNoHorizontalOverflow(page);
+    assert.ok(await dialog(page).getByRole("link", { name: "Download photograph" }).isVisible());
+    await button(dialog(page), "Close dialog").tap();
+  }
   assert.deepEqual(errors, []);
 });
 
@@ -366,17 +516,80 @@ test("corrupted storage, cancelable restart and in-memory play with blocked stor
   memoryPage.on("pageerror", (error) => errors.push(error.message));
   await memoryPage.goto(rootUrl);
   await enterPassword(memoryPage);
-  await inspect(memoryPage, "Read the dock journal", "I", ["KEY", "BELL", "MOON", "CROWN"], 2, 0);
+  await inspect(memoryPage, "D2");
   await button(tools(memoryPage), "Journal").click();
-  assert.ok(await dialog(memoryPage).getByText("1 of 4 experiments collected").isVisible());
+  assert.ok(await dialog(memoryPage).getByText(/1 of 10 records collected/).isVisible());
   await closeDialog(memoryPage);
   await button(tools(memoryPage), "Map").click();
   await button(dialog(memoryPage), "Theatre").click();
   await button(tooltip(memoryPage), "Inspect the curtain mechanism").click();
-  await chooseDials(memoryPage, solution);
+  await chooseArrangement(memoryPage, solution);
   await button(dialog(memoryPage), "Activate").click();
   await button(memoryPage, "Skip curtain opening").click();
   await button(tooltip(memoryPage), "Inspect the photograph").click();
   assert.ok(await dialog(memoryPage).getByRole("link", { name: "Download photograph" }).isVisible());
   assert.deepEqual(errors, []);
+});
+
+test("legacy saves migrate in the browser and an interrupted opening restores the photograph", { timeout: 35_000 }, async (t) => {
+  const oldSave = {
+    version: 1, phase: "exploration", scene: "observatory", records: ["I", "III"],
+    dials: ["KEY", "BELL", "STAR", "ROSE"], notes: { principals: ["BASS"], pairs: ["C"] },
+    hintCounts: { wordplay: 1, adventure: 4 }, sound: true, highlight: true,
+  };
+
+  async function restore(key, save) {
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    await context.addInitScript(({ key, save }) => {
+      if (sessionStorage.getItem("migration-test-started")) return;
+      sessionStorage.setItem("migration-test-started", "yes");
+      localStorage.setItem(key, JSON.stringify(save));
+    }, { key, save });
+    const page = await context.newPage();
+    await page.goto(rootUrl);
+    return page;
+  }
+
+  const pending = await restore(legacySaveKey, oldSave);
+  await dialog(pending).getByText(/The curtain puzzle has been revised/).waitFor();
+  await button(dialog(pending), "Continue").click();
+  await heading(pending, "Observatory");
+  const saved = await pending.evaluate(({ saveKey, legacySaveKey }) => ({
+    legacy: localStorage.getItem(legacySaveKey),
+    current: JSON.parse(localStorage.getItem(saveKey)),
+  }), { saveKey, legacySaveKey });
+  assert.equal(saved.legacy, null);
+  assert.equal(saved.current.version, 2);
+  assert.deepEqual(saved.current.records, []);
+  assert.deepEqual(saved.current.arrangement, [null, null, null, null, null, null]);
+  assert.equal(saved.current.journalNotes, "");
+  assert.deepEqual(saved.current.hintCounts, { wordplay: 1, adventure: 0 });
+  assert.equal(saved.current.notes.principals[0], "BASS");
+  assert.equal(saved.current.notes.pairs[0], "C");
+  assert.equal(saved.current.sound, true);
+  assert.equal(saved.current.highlight, true);
+  await pending.reload();
+  await dialog(pending).getByText("Pick up where you left off.", { exact: true }).waitFor();
+
+  const completed = await restore(legacySaveKey, { ...oldSave, phase: "photograph" });
+  await button(dialog(completed), "Continue").click();
+  await button(tools(completed), "Journal").click();
+  assert.ok(await dialog(completed).getByText(/0 of 10 records collected/).isVisible());
+  assert.equal(await dialog(completed).getByText("Working arrangement").count(), 0);
+  await closeDialog(completed);
+  await button(paths(completed), "Go to Theatre").click();
+  await button(tooltip(completed), "Inspect the curtain mechanism").click();
+  assert.ok(await dialog(completed).getByText("The curtain is open from your earlier performance.").isVisible());
+  await button(dialog(completed), "Inspect the photograph").click();
+  assert.ok(await dialog(completed).getByRole("link", { name: "Download photograph" }).isVisible());
+  await completed.reload();
+  await button(dialog(completed), "Continue").click();
+  assert.ok(await button(tools(completed), "Photograph").isVisible());
+  assert.equal(await button(tools(completed), "Hints").count(), 0);
+
+  const interrupted = await restore(saveKey, { version: 2, phase: "mechanism-complete", scene: "theatre", arrangement: solution });
+  await button(dialog(interrupted), "Continue").click();
+  await button(tooltip(interrupted), "Inspect the photograph").click();
+  assert.ok(await dialog(interrupted).getByRole("link", { name: "Download photograph" }).isVisible());
 });

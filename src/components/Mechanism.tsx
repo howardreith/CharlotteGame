@@ -1,75 +1,118 @@
-import { useState } from "react";
-import { combinationRule, type DialSequence } from "../game/content.ts";
-import { evaluateDials } from "../game/puzzles.ts";
+import { useLayoutEffect, useRef, useState } from "react";
+import { positionNumbers, symbols, type Arrangement, type TheatreSymbol } from "../game/content.ts";
+import { evaluateArrangement } from "../game/puzzles.ts";
 import { Icon } from "./Icon.tsx";
+import { MechanismRules } from "./Notebook.tsx";
 
-export function Mechanism({ dials, complete, onRotate, onActivate, onJournal, onHints, onPhotograph }: {
-  dials: DialSequence;
-  complete: boolean;
-  onRotate: (index: number, direction: -1 | 1) => void;
+const activationFeedback = {
+  incomplete: "Choose an emblem for each of the six positions.",
+  invalid: "Use one of the seven emblems in each position.",
+  duplicate: "The mechanism accepts each symbol only once.",
+  incorrect: "The curtain stays still. Try another arrangement.",
+};
+
+export function Mechanism({ arrangement, completion, onSelect, onActivate, onJournal, onHints, onPhotograph }: {
+  arrangement: Arrangement;
+  completion?: "current" | "legacy";
+  onSelect: (index: number, symbol: TheatreSymbol) => void;
   onActivate: () => void;
   onJournal: () => void;
   onHints: () => void;
   onPhotograph: () => void;
 }) {
+  const [activePosition, setActivePosition] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
+  const positionButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const choiceButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
-  function rotate(index: number, direction: -1 | 1) {
+  useLayoutEffect(() => {
+    if (activePosition === null) return;
+    const selected = arrangement[activePosition];
+    choiceButtons.current[selected ? symbols.indexOf(selected) : 0]?.focus();
+  }, [activePosition, arrangement]);
+
+  function closePalette() {
+    if (activePosition === null) return;
+    setActivePosition(null);
+    positionButtons.current[activePosition]?.focus();
+  }
+
+  function choose(symbol: TheatreSymbol) {
+    if (activePosition === null) return;
+    onSelect(activePosition, symbol);
     setFeedback("");
-    onRotate(index, direction);
+    closePalette();
   }
 
   function activate() {
-    switch (evaluateDials(dials)) {
-      case "correct": onActivate(); break;
-      case "duplicate": setFeedback("The mechanism accepts each symbol only once."); break;
-      case "incorrect": setFeedback("The curtain stays still. Try another arrangement."); break;
-    }
+    const result = evaluateArrangement(arrangement);
+    if (result === "correct") onActivate();
+    else setFeedback(activationFeedback[result]);
   }
 
   return (
-    <>
+    <div className="console-panel" onKeyDown={(event) => {
+      if (event.key === "Escape" && activePosition !== null) {
+        event.preventDefault();
+        closePalette();
+      }
+    }}>
       <div className="console-instructions">
-        <p>{complete ? "The mechanism is engaged. The curtain is open." : combinationRule}</p>
-        {!complete && <p id="dial-instructions">Tap a dial to turn it. The arrow keys turn it either way.</p>}
+        {completion === "legacy" ? <p>The curtain is open from your earlier performance.</p>
+          : completion === "current" ? <p>The mechanism is engaged. The curtain is open.</p>
+          : <MechanismRules />}
       </div>
-      <ol className="dials" aria-label="Dials in order, left to right" role="list">
-        {dials.map((symbol, index) => (
-          <li key={index}>
-            <span className="dial-number">{index + 1}</span>
-            {complete ? (
-              <div className="dial dial-set"><Icon name={symbol} size={39} /><span>{symbol}</span></div>
-            ) : (
-              <>
-                <button type="button" className="dial" aria-label={`Dial ${index + 1}, ${symbol}`} aria-describedby="dial-instructions"
-                  onClick={() => rotate(index, 1)} onKeyDown={(event) => {
-                    if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-                      event.preventDefault();
-                      rotate(index, -1);
-                    } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-                      event.preventDefault();
-                      rotate(index, 1);
-                    }
-                  }}>
-                  <Icon name={symbol} size={39} /><span>{symbol}</span>
-                </button>
-                <span className="sr-only" aria-live="polite">Dial {index + 1}, {symbol}</span>
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
 
-      {!complete && <p className="console-feedback" role="status">{feedback}</p>}
+      {completion !== "legacy" && (
+        <ol className="positions" aria-label="Positions 1 through 6" role="list">
+          {positionNumbers.map((number, index) => {
+            const symbol = arrangement[index];
+            const isOpen = activePosition === index;
+            const face = symbol
+              ? <><Icon name={symbol} size={33} /><span>{symbol}</span></>
+              : <><span className="empty-emblem" aria-hidden="true">·</span><span>Empty</span></>;
+            return (
+              <li key={number}>
+                <span className="position-number" aria-hidden={!completion}>{number}</span>
+                {completion ? <div className="position-face">{face}</div> : (
+                  <button type="button" className="position-face" ref={(button) => { positionButtons.current[index] = button; }}
+                    aria-label={`Position ${number}, ${symbol ?? "empty"}`} aria-expanded={isOpen}
+                    aria-controls={isOpen ? "symbol-palette" : undefined}
+                    onClick={() => { if (isOpen) closePalette(); else setActivePosition(index); }}>
+                    {face}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {activePosition !== null && (
+        <section className="symbol-palette" id="symbol-palette" aria-labelledby="symbol-palette-heading">
+          <h3 id="symbol-palette-heading">Choose an emblem for position {positionNumbers[activePosition]}</h3>
+          <div className="symbol-choices">
+            {symbols.map((symbol, index) => (
+              <button type="button" className="symbol-choice" key={symbol}
+                ref={(button) => { choiceButtons.current[index] = button; }}
+                aria-pressed={arrangement[activePosition] === symbol} onClick={() => choose(symbol)}>
+                <Icon name={symbol} size={23} /><span>{symbol}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!completion && <p className="console-feedback" role="status">{feedback}</p>}
       <div className="console-actions">
         <button type="button" className="button button-dark" onClick={onJournal}><Icon name="journal" /> Journal</button>
-        {!complete && <button type="button" className="button button-dark" onClick={onHints}><Icon name="hint" /> Hints</button>}
-        {complete ? (
+        {!completion && <button type="button" className="button button-dark" onClick={onHints}><Icon name="hint" /> Hints</button>}
+        {completion ? (
           <button type="button" className="button button-gold" onClick={onPhotograph}><Icon name="photo" />Inspect the photograph</button>
         ) : (
           <button type="button" className="button button-gold activate-button" onClick={activate}>Activate</button>
         )}
       </div>
-    </>
+    </div>
   );
 }

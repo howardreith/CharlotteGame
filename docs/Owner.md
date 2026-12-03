@@ -25,34 +25,41 @@ The understudies appear as A, B, C, D, E, F, in that order.
 
 ## The island and the curtain
 
-The dock journal explains the rules and gives Experiment I. The library archive page carries II, the observatory calibration plate III, and the theatre console card IV. Each inspected record is automatically copied into the keeper's journal. The arrows on the artwork lead to adjoining rooms, and the island map can take Charlotte to any of the four places.
+Charlotte finds ten records across the four rooms. Each inspected record is copied into the journal, which also shows her numbered arrangement and scratch notes. The arrows on the artwork lead to adjoining rooms, and the island map can take her to any room.
 
-Each experiment describes a left-to-right sequence. Green counts symbols in the correct position. Amber counts symbols in a different position. The combination contains four distinct symbols from KEY, BELL, MOON, CROWN, STAR, and ROSE.
+The six numbered positions take six distinct emblems from KEY, BELL, MOON, CROWN, STAR, ROSE, and MASK. One emblem is unused. Every record describes the same final arrangement. A clue about a symbol’s position requires that symbol to be present. Neighbors occupy consecutive numbers, including 3 and 4 on the two-row phone layout.
 
-| Record | Attempt | Green | Amber |
-| --- | --- | ---: | ---: |
-| I | KEY, BELL, MOON, CROWN | 2 | 0 |
-| II | CROWN, STAR, ROSE, BELL | 0 | 3 |
-| III | BELL, STAR, CROWN, KEY | 0 | 3 |
-| IV | STAR, MOON, CROWN, KEY | 0 | 2 |
+| Record | Artifact | Clue | Arrangements without it |
+| --- | --- | --- | ---: |
+| D1 | Arrival manifest in the wooden chest | The CROWN was cut from the performance. It is not used in the sequence. | 2 |
+| D2 | Keeper’s journal | The KEY is not the first cue. | 2 |
+| D3 | Lantern note | The ROSE and the STAR must not be next to one another. | 2 |
+| L1 | Prompt book | The KEY comes before the STAR. | 2 |
+| L2 | Cast-order card in the catalogue drawer | The KEY and the STAR are on opposite sides of the BELL. There may be other symbols in the gaps. | 2 |
+| O1 | Telescope alignment note | The MOON comes before the ROSE. | 4 |
+| O2 | Final-cue marker on the calibration plate | The ROSE is not the final cue. | 2 |
+| O3 | Separation card in the instrument drawer | The KEY and the ROSE must not be next to one another. | 6 |
+| T1 | Coupling plate beside the mechanism | The BELL and the STAR occupy neighboring positions. | 2 |
+| T2 | Box-keeper’s note | The MOON and the ROSE must not be next to one another. | 3 |
 
 ### Deduction
 
-1. Record I contains exactly two correct symbols. STAR and ROSE, the two symbols outside that experiment, must both be present.
-2. Record II contains three correct symbols including STAR and ROSE, so exactly one of CROWN and BELL is present.
-3. Record III contains three correct symbols including STAR and exactly one of CROWN and BELL, so KEY must also be present.
-4. Record IV already contains its two correct symbols, STAR and KEY. MOON and CROWN are absent.
-5. BELL is therefore present. Record I fixes KEY first and BELL second.
-6. Record II has zero symbols in place, so ROSE cannot be third. STAR is third and ROSE is fourth.
+1. The library puts KEY before BELL before STAR. The dock rules out KEY first, which leaves KEY in positions 2–4 and STAR in positions 4–6.
+2. MOON precedes ROSE with at least one position between them, and ROSE is before the final cue. ROSE can be third, fourth, or fifth.
+3. ROSE third would occupy one of KEY’s three possible positions and touch the other two. ROSE fifth would do the same to STAR’s three positions. ROSE is therefore fourth.
+4. ROSE in fourth leaves KEY in second and STAR in sixth. Position 3 is next to ROSE, as is position 5.
+5. MOON goes first because it precedes ROSE with at least one cue in between and KEY occupies second. BELL goes fifth, next to STAR.
+6. MASK fills third because the manifest excludes CROWN.
 
-The solution is **KEY, BELL, STAR, ROSE**. Of 360 possible distinct sequences, one satisfies all records. Removing I, II, III, or IV leaves 8, 3, 2, or 2 candidates, respectively. KEY, ROSE, STAR, CROWN fits I–III and fails IV. The mechanism accepts the correct sequence as soon as Charlotte enters it, even if her journal is incomplete.
+The solution is **MOON · KEY · MASK · ROSE · BELL · STAR**. It is the only arrangement of 5,040 that satisfies all ten clues. Omitting the dock, library, observatory, or theatre clues leaves 8, 4, 19, or 4 arrangements respectively. Without the manifest, CROWN could occupy third. Without the coupling plate, BELL and MASK could exchange positions. The mechanism accepts the correct arrangement even with an incomplete journal.
 
 ### Adventure hints
 
-1. Add the two lamp counts. That tells you how many symbols from an experiment belong to the final combination.
-2. The first experiment includes exactly two correct symbols. Which two symbols are missing from that experiment?
-3. STAR and ROSE both belong. The second experiment tells you that exactly one of CROWN and BELL belongs.
-4. Use the third record to establish KEY, then the fourth to exclude CROWN. The first record fixes KEY and BELL in place.
+1. Combine the two library notes. They establish an order for KEY, BELL, and STAR.
+2. KEY cannot be first. In that three-symbol order, KEY has only three possible positions, and so does STAR. Write those possibilities down.
+3. MOON is before ROSE but not next to it, and ROSE is not last. ROSE can therefore only be in position 3, 4, or 5.
+4. If ROSE were third, none of KEY's possible positions would work. If ROSE were fifth, none of STAR's possible positions would work.
+5. ROSE must be fourth. Its neighbor restrictions now place KEY second and STAR sixth. Use the remaining records to place MOON and BELL, then fill the last gap.
 
 ## The photograph
 
@@ -80,6 +87,8 @@ The display preview is copied to the small print on the stage and to the inspect
 
 ## Reset and review
 
-Open **Settings → Restart → Restart game**. A resumed session also offers **Restart** on the **Welcome back** dialog. Closing the confirmation keeps the save. The game resets only `quiet-theatre.progress.v1` for this origin. In a browser that blocks local storage, progress lasts for the open page.
+Open **Settings → Restart → Restart game**. A resumed session also offers **Restart** on the **Welcome back** dialog. Closing the confirmation keeps the save. Restart clears the game's `quiet-theatre.progress.v1` and `quiet-theatre.progress.v2` keys for this origin. In a browser that blocks local storage, progress lasts for the open page.
 
-Use a new browser profile or private window for a fresh start alongside a completed playthrough. Browse the production build and try a final download on the device Charlotte is most likely to use. The expected duration is a design target of 5–10 minutes for the playbill and 10–20 minutes for the island.
+Version-one island saves keep the unlocked gate, room, wordplay work and hints, and preferences. The revised island starts with fresh records, an empty arrangement, and fresh adventure hints. A completed version-one save keeps photograph access.
+
+Use a new browser profile or private window for a fresh start alongside a completed playthrough.
