@@ -289,7 +289,7 @@ svg { flex: none; }
 .scene-heading h1 { font-size: clamp(2.6rem, 4.1vw, 3.63rem); letter-spacing: -0.025em; line-height: 1; }
 .scene-heading p { max-width: 74ch; color: var(--dark-muted); font-size: 1.035rem; line-height: 1.3; }
 .scene-frame { border: 1px solid #806141; border-radius: 7px; background: #201a14; box-shadow: 0 14px 48px #090604a0; }
-.scene-artwork { position: relative; width: 100%; aspect-ratio: 1560 / 878; border-radius: 6px 6px 0 0; background: #211b15; }
+.scene-artwork { position: relative; width: 100%; aspect-ratio: 1560 / 878; border-radius: inherit; background: #211b15; }
 .scene-image { width: 100%; height: 100%; border-radius: inherit; }
 .stage-print {
   position: absolute;
@@ -301,7 +301,7 @@ svg { flex: none; }
   transform: translate(-50%, -50%) rotate(0.25deg);
   filter: brightness(0.94) sepia(0.13);
 }
-.scene-hotspots, .curtain-animation { position: absolute; inset: 0; pointer-events: none; }
+.scene-hotspots, .scene-paths, .curtain-animation { position: absolute; inset: 0; pointer-events: none; }
 .hotspot {
   display: grid;
   place-items: center;
@@ -352,15 +352,43 @@ svg { flex: none; }
   white-space: nowrap;
 }
 .hotspot:hover .hotspot-caption, .hotspot:focus-visible .hotspot-caption, .scene-artwork[data-highlight="true"] .hotspot-caption { opacity: 1; }
+.scene-path {
+  --path-offset: -50%;
+  --arrow-angle: 0deg;
+  position: absolute;
+  top: clamp(26px, var(--y), calc(100% - 26px));
+  left: var(--x);
+  transform: translate(var(--path-offset), -50%);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 1px solid #b58e5c;
+  border-radius: 5px;
+  background: #21170eeb;
+  box-shadow: 0 2px 8px #0c0805a0;
+  color: var(--cream);
+  font-size: 0.92rem;
+  line-height: 1.12;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.scene-path svg { color: var(--gold); transform: rotate(var(--arrow-angle)); }
+.scene-path[data-direction="left"] { --path-offset: 0%; --arrow-angle: -90deg; }
+.scene-path[data-direction="right"] { --path-offset: -100%; --arrow-angle: 90deg; }
+.scene-path[data-direction="down"] { --arrow-angle: 180deg; }
+.scene-path:hover, .scene-path:focus-visible { background: #443022; border-color: #f2c98c; }
+.scene-skip { position: absolute; right: 12px; bottom: 12px; }
 .curtain-animation { clip-path: inset(5.5% 21.7% 41%); }
 .curtain-panel { position: absolute; inset: 0; width: 100%; height: 100%; }
 .curtain-left { clip-path: inset(0 50% 0 21.7%); animation: curtain-left 1.4s cubic-bezier(0.72, 0.02, 0.2, 1) both; }
 .curtain-right { clip-path: inset(0 21.7% 0 50%); animation: curtain-right 1.4s cubic-bezier(0.72, 0.02, 0.2, 1) both; }
 @keyframes curtain-left { 0%, 8% { transform: none; } 100% { transform: translateX(-28.5%); } }
 @keyframes curtain-right { 0%, 8% { transform: none; } 100% { transform: translateX(28.5%); } }
-.scene-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 10px; border-top: 1px solid #6d5339; }
-.room-actions, .room-paths { display: flex; flex-wrap: wrap; gap: 5px; }
-.room-actions .button, .room-paths .button { padding-inline: 11px; }
 
 .modal {
   --focus: #80363e;
@@ -534,12 +562,11 @@ svg { flex: none; }
 .photograph-letter { display: grid; gap: 10px; color: #f6e8ce; font: 600 clamp(1.31rem, 2.4vw, 1.7rem)/1.12 var(--display); }
 .photograph-letter > p:first-child { color: #f6d297; }
 .photograph-actions { margin-top: 6px; }
-.photograph-links { display: flex; flex-wrap: wrap; gap: 1px 4px; margin-top: 5px; }
-.photograph-links .button { padding-inline: 8px; }
+.photograph-original { display: flex; width: fit-content; margin-top: 5px; padding-inline: 8px; }
 .photograph-actions .button { font-family: "Source Sans", system-ui, sans-serif; }
 
 @media (min-width: 1081px) {
-  .scene-shell { width: min(1188px, calc(100% - 2 * var(--gutter)), max(740px, calc((100dvh - 205px) * 1.777))); }
+  .scene-shell { width: min(1188px, calc(100% - 2 * var(--gutter)), max(740px, calc((100dvh - 175px) * 1.777))); }
 }
 
 @media (max-width: 1080px) {
@@ -569,7 +596,6 @@ svg { flex: none; }
   .scene-shell { margin-top: 13px; }
   .scene-heading { gap: 4px; margin-bottom: 10px; }
   .scene-heading p { font-size: 1rem; }
-  .scene-controls { align-items: flex-start; flex-direction: column; gap: 4px; padding: 7px; }
   .hotspot-caption, .scene-artwork[data-highlight="true"] .hotspot-caption { display: none; }
   .modal-header { padding: 12px 11px 9px 16px; }
   .modal-body { padding: 15px 16px 19px; }

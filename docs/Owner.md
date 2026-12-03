@@ -25,7 +25,7 @@ The understudies appear as A, B, C, D, E, F, in that order.
 
 ## The island and the curtain
 
-The dock journal explains the rules and gives Experiment I. The library archive page carries II, the observatory calibration plate III, and the theatre console card IV. Each inspected record is automatically copied into the keeper's journal. The island map can take Charlotte to any of the four places.
+The dock journal explains the rules and gives Experiment I. The library archive page carries II, the observatory calibration plate III, and the theatre console card IV. Each inspected record is automatically copied into the keeper's journal. The arrows on the artwork lead to adjoining rooms, and the island map can take Charlotte to any of the four places.
 
 Each experiment describes a left-to-right sequence. Green counts symbols in the correct position. Amber counts symbols in a different position. The combination contains four distinct symbols from KEY, BELL, MOON, CROWN, STAR, and ROSE.
 
@@ -67,12 +67,6 @@ The original JPEG points to the Charing Cross area in central London. Tell Charl
 | Decoded signed coordinates | `51.50734, -0.12768` |
 
 The coordinates were assigned for the puzzle. The still life was generated and depicts a fictional setting.
-
-### Final hints
-
-1. Some details live outside the frame.
-2. A photograph can carry information about where it was made.
-3. Inspect the original JPEG’s EXIF GPS information.
 
 ### Replace the JPEG or change the coordinates
 

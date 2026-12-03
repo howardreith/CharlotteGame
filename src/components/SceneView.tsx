@@ -1,6 +1,6 @@
 import type { CSSProperties, RefObject } from "react";
 import { sceneNames, type SceneId } from "../game/content.ts";
-import { curtainConsole, dockPath, scenes, stagePhotograph } from "../game/scenes.ts";
+import { curtainConsole, scenes, stagePhotograph } from "../game/scenes.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
 type SceneAction = {
@@ -37,7 +37,6 @@ export function SceneView({ sceneId, phase, highlight, headingRef, onInspect, on
   const opening = phase === "mechanism-complete";
   const curtainsOpen = isTheatre && phase !== "exploration";
   const actions: SceneAction[] = [{ ...scene.inspection, icon: "inspect", run: onInspect }];
-  if (sceneId === "dock") actions.push({ ...dockPath, icon: "path", run: () => onNavigate("library") });
   if (isTheatre) actions.unshift({ ...curtainConsole, icon: "dial", run: onConsole });
   if (curtainsOpen) actions.unshift({ ...stagePhotograph, icon: "photo", run: onPhotograph });
 
@@ -55,38 +54,31 @@ export function SceneView({ sceneId, phase, highlight, headingRef, onInspect, on
           <img className="scene-image" src={curtainsOpen ? stagePhotograph.art : scene.art}
             alt={curtainsOpen ? stagePhotograph.stageAlt : scene.alt} width="1560" height="878" fetchPriority="high" />
           {curtainsOpen && <img className="stage-print" src={stagePhotograph.preview} alt="" />}
-          {opening && (
-            <div className="curtain-animation" aria-hidden="true">
-              <img className="curtain-panel curtain-left" src={scene.art} alt="" />
-              <img className="curtain-panel curtain-right" src={scene.art} alt="" />
-            </div>
-          )}
-          {!opening && (
-            <div className="scene-hotspots" role="group" aria-label="Scene hotspots">
-              {actions.map((action) => <Hotspot action={action} key={action.label} />)}
-            </div>
-          )}
-        </div>
-        <figcaption className="scene-controls">
           {opening ? (
-            <button type="button" className="button button-dark" onClick={onSkip}>Skip curtain opening</button>
+            <>
+              <div className="curtain-animation" aria-hidden="true">
+                <img className="curtain-panel curtain-left" src={scene.art} alt="" />
+                <img className="curtain-panel curtain-right" src={scene.art} alt="" />
+              </div>
+              <button type="button" className="button button-dark scene-skip" onClick={onSkip}>Skip curtain opening</button>
+            </>
           ) : (
             <>
-              <div className="room-actions" role="group" aria-label="Objects in this room">
-                {actions.filter(({ icon }) => icon !== "path").map(({ label, icon, run }) => (
-                  <button type="button" className="button button-dark" onClick={run} key={label}><Icon name={icon} />{label}</button>
-                ))}
+              <div className="scene-hotspots" role="group" aria-label="Scene hotspots">
+                {actions.map((action) => <Hotspot action={action} key={action.label} />)}
               </div>
-              <nav className="room-paths" aria-label="Paths from this room">
-                {scene.paths.map((id) => (
-                  <button type="button" className="button button-quiet" key={id} onClick={() => onNavigate(id)}>
-                    <Icon name="path" size={17} />{sceneNames[id]}
+              <nav className="scene-paths" aria-label="Paths from this room">
+                {scene.paths.map(({ destination, point: [x, y], direction }) => (
+                  <button type="button" className="scene-path" key={destination} data-direction={direction}
+                    style={{ "--x": `${x}%`, "--y": `${y}%` } as CSSProperties}
+                    aria-label={`Go to ${sceneNames[destination]}`} onClick={() => onNavigate(destination)}>
+                    <Icon name="arrow" size={20} />{sceneNames[destination]}
                   </button>
                 ))}
               </nav>
             </>
           )}
-        </figcaption>
+        </div>
       </figure>
     </main>
   );

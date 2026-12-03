@@ -73,7 +73,7 @@ export function Wordplay({ notes, dispatch, headingRef }: {
         <form className="door-form" onSubmit={submit}>
           <label htmlFor="door-password">Password</label>
           <div className="door-controls">
-            <input id="door-password" type="password" placeholder="Enter the password" value={password} autoComplete="off"
+            <input id="door-password" type="text" placeholder="Enter the password" value={password} autoComplete="off"
               spellCheck={false} autoCapitalize="none" aria-describedby="door-feedback"
               onChange={(event) => { setPassword(event.target.value); setFeedback(""); }} />
             <button className="button button-wine" type="submit">Open the door</button>

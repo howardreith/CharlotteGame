@@ -12,7 +12,7 @@ const marks = {
   inspect: <><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></>,
   photo: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m3 16 4-4 4 4 4-6 6 7"/></>,
   dial: <><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3-4M12 5v1m7 6h-1m-6 7v-1m-7-6h1"/></>,
-  path: <><path d="M3 20c0-9 7-3 11-7s-1-7 4-9m-2 12 3-1m-8 4 3-1M4 11l2-1m2-4 3-1"/></>,
+  arrow: <path d="M12 21V3m-6 6 6-6 6 6"/>,
   download: <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>,
   KEY: <><circle cx="8" cy="8" r="4.4"/><path d="m11 11 8 8m-3-3 2.4-2.4m-.8 4 2.4-2.4"/></>,
   BELL: <><path d="M4 17h16c-2.2-1.8-2.7-3.3-2.7-7A5.3 5.3 0 0 0 12 4.7 5.3 5.3 0 0 0 6.7 10c0 3.7-.5 5.2-2.7 7Zm6 2.5a2.3 2.3 0 0 0 4 0M12 3v1.7"/></>,

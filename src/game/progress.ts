@@ -53,7 +53,7 @@ export function newProgress(): Progress {
       pairs: principalCast.map(() => ""),
     },
     records: [], dials: initialDials,
-    hintCounts: { wordplay: 0, adventure: 0, finale: 0 },
+    hintCounts: { wordplay: 0, adventure: 0 },
     sound: false, highlight: false,
   };
 }
@@ -157,7 +157,6 @@ export function decodeProgress(raw: string): Progress {
     hintCounts: {
       wordplay: readHintCount("wordplay"),
       adventure: readHintCount("adventure"),
-      finale: readHintCount("finale"),
     },
     sound: saved.sound === true,
     highlight: saved.highlight === true,

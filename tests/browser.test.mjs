@@ -41,7 +41,7 @@ after(async () => {
 
 const button = (within, name) => within.getByRole("button", { name, exact: true });
 const tooltip = (page) => page.getByRole("group", { name: "Scene hotspots" });
-const room = (page) => page.getByRole("group", { name: "Objects in this room" });
+const paths = (page) => page.locator(".scene-artwork").getByRole("navigation", { name: "Paths from this room" });
 const tools = (page) => page.getByRole("navigation", { name: "Game tools" });
 const dialog = (page) => page.getByRole("dialog");
 
@@ -140,6 +140,12 @@ test("desktop production playthrough, reloads and original JPEG at the project b
 
   await page.goto(projectUrl);
   await heading(page, "The Understudies");
+  for (const clue of [
+    "Liquids that are the opposite of acids.",
+    "Control a ship's direction.",
+    "A burst of gas and energy from the sun.",
+    "A cardboard container, such as for milk.",
+  ]) assert.ok(await page.getByText(clue).isVisible());
   await screenshot(page, "01-wordplay.png");
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Skip to the game");
@@ -150,6 +156,7 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   const understudy = page.getByLabel("Understudy C scratch answer", { exact: true });
   const pair = page.getByLabel("Pair principal 1 with an understudy", { exact: true });
   const password = page.getByLabel("Password", { exact: true });
+  assert.equal(await password.getAttribute("type"), "text");
   await principal.fill("BASS");
   await understudy.fill("BASES");
   await pair.selectOption("C");
@@ -181,17 +188,19 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await enterPassword(page);
 
   await screenshot(page, "02-landing-dock.png");
+  assert.equal(await page.locator(".scene-frame figcaption").count(), 0);
   await inspect(page, "Read the dock journal", "I", ["KEY", "BELL", "MOON", "CROWN"], 2, 0);
-  await button(tooltip(page), "Follow the path to the library").click();
+  await button(paths(page), "Go to Library").press("Enter");
   await heading(page, "Library");
   await inspect(page, "Read the archive page", "II", ["CROWN", "STAR", "ROSE", "BELL"], 0, 3);
   await button(tools(page), "Map").click();
   assert.ok(await dialog(page).locator('[aria-current="location"]').getByText("Library", { exact: true }).isVisible());
-  await button(dialog(page), "Observatory").click();
+  await closeDialog(page);
+  await button(paths(page), "Go to Observatory").click();
   await heading(page, "Observatory");
   await inspect(page, "Read the calibration plate", "III", ["BELL", "STAR", "CROWN", "KEY"], 0, 3);
 
-  await button(page.getByRole("navigation", { name: "Paths from this room" }), "Theatre").click();
+  await button(paths(page), "Go to Theatre").click();
   await heading(page, "Theatre");
   await inspect(page, "Read the console card", "IV", ["STAR", "MOON", "CROWN", "KEY"], 0, 2);
   await button(tools(page), "Journal").click();
@@ -226,13 +235,14 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await page.reload();
   await button(dialog(page), "Continue").click();
   await heading(page, "Theatre");
-  await button(room(page), "Inspect the curtain mechanism").click();
+  await button(tooltip(page), "Inspect the curtain mechanism").click();
   await checkDials(page, nearMiss);
 
   await chooseDials(page, solution);
   await button(dialog(page), "Activate").click();
   await button(page, "Skip curtain opening").waitFor();
   await button(tooltip(page), "Inspect the photograph").waitFor();
+  assert.equal(await button(tools(page), "Hints").count(), 0);
   await screenshot(page, "08-open-stage.png");
   await button(tooltip(page), "Inspect the curtain mechanism").click();
   assert.ok(await dialog(page).getByText("The mechanism is engaged. The curtain is open.").isVisible());
@@ -246,22 +256,15 @@ test("desktop production playthrough, reloads and original JPEG at the project b
     "Tell Howie when you discover where that is.",
   ]) assert.ok(await dialog(page).getByText(sentence, { exact: true }).isVisible());
   assert.equal(await dialog(page).getByText(/London|GPS|EXIF|musical/i).count(), 0);
+  assert.equal(await button(dialog(page), "Hints").count(), 0);
   await screenshot(page, "05-photograph.png");
   await getDownload(page, "/CharlotteGame/", "project-photograph.jpg");
-  await button(dialog(page), "Hints").click();
-  assert.equal(await dialog(page).getByText("Some details live outside the frame.").count(), 0);
-  await button(dialog(page), "Reveal a hint").click();
-  assert.ok(await dialog(page).getByText("Some details live outside the frame.").isVisible());
-  assert.equal(await dialog(page).getByText(/can carry information/).count(), 0);
-  await page.keyboard.press("Escape");
-  assert.ok(await dialog(page).getByRole("link", { name: "Download photograph" }).isVisible());
 
   await page.reload();
   await button(dialog(page), "Continue").click();
   await button(tools(page), "Photograph").click();
   assert.ok(await dialog(page).getByRole("link", { name: "Download photograph" }).isVisible());
-  await button(dialog(page), "Hints").click();
-  assert.ok(await dialog(page).getByText("Some details live outside the frame.").isVisible());
+  assert.equal(await button(dialog(page), "Hints").count(), 0);
   assert.deepEqual(errors, []);
 });
 
@@ -301,8 +304,13 @@ test("phone production build with touch, reduced motion, and no required scratch
   assert.equal(await page.locator(".scene-artwork").getAttribute("data-highlight"), "true");
   await sound.tap();
 
-  await button(tools(page), "Map").tap();
-  await button(dialog(page), "Theatre").tap();
+  await button(paths(page), "Go to Library").tap();
+  await heading(page, "Library");
+  await screenshot(page, "09-phone-library.png");
+  await button(paths(page), "Go to Landing dock").tap();
+  await heading(page, "Landing dock");
+  await button(paths(page), "Go to Library").tap();
+  await button(paths(page), "Go to Theatre").tap();
   await heading(page, "Theatre");
   await button(tooltip(page), "Inspect the curtain mechanism").tap();
   await chooseDials(page, solution, true);

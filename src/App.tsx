@@ -8,7 +8,7 @@ import { Mechanism } from "./components/Mechanism.tsx";
 import { Photograph } from "./components/Photograph.tsx";
 import { Hints } from "./components/Hints.tsx";
 import { Modal, type ModalView } from "./components/Modal.tsx";
-import { type HintGroup, type SceneId } from "./game/content.ts";
+import type { SceneId } from "./game/content.ts";
 import { hasProgress, loadProgress, progressReducer, saveProgress } from "./game/progress.ts";
 import { scenes } from "./game/scenes.ts";
 import { useIslandAudio } from "./game/audio.ts";
@@ -42,7 +42,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const { phase, sound, highlight } = progress;
   const scene = progress.phase === "gate" ? null : progress.scene;
-  const hintGroup: HintGroup = phase === "gate" ? "wordplay" : phase === "photograph" ? "finale" : "adventure";
+  const hintGroup = phase === "gate" ? "wordplay" : phase === "exploration" ? "adventure" : null;
   const audio = useIslandAudio(sound, scene === "dock" || scene === "observatory");
 
   useLayoutEffect(() => { saveProgress(progress); }, [progress]);
@@ -133,7 +133,7 @@ export default function App() {
           </div>
         ) };
       case "hints":
-        return { key: "hints", title: "Hints", size: "small", content: (
+        return hintGroup && { key: "hints", title: "Hints", size: "small", content: (
           <Hints group={hintGroup} count={progress.hintCounts[hintGroup]} onReveal={() => dispatch({ type: "hint", group: hintGroup })} />
         ) };
       case "map":
@@ -156,7 +156,7 @@ export default function App() {
         ) };
       case "photograph":
         return phase === "photograph" ? { key: "photograph", title: "The photograph", variant: "photograph", size: "wide",
-          content: <Photograph onHints={() => open("hints", true)} /> } : null;
+          content: <Photograph /> } : null;
       default:
         return null;
     }
@@ -172,7 +172,7 @@ export default function App() {
             {phase === "photograph" && <ToolButton name="Photograph" icon="photo" onClick={() => open("photograph")} />}
             {phase !== "gate" && <ToolButton name="Journal" icon="journal" count={progress.records.length} onClick={() => open("journal")} />}
             {phase !== "gate" && <ToolButton name="Map" icon="map" onClick={() => open("map")} />}
-            <ToolButton name="Hints" icon="hint" onClick={() => open("hints")} />
+            {hintGroup && <ToolButton name="Hints" icon="hint" onClick={() => open("hints")} />}
           </nav>
           <div className="preferences" role="group" aria-label="Preferences">
             {phase !== "gate" && <ToolButton compact name="Sound" icon={sound ? "sound" : "mute"} pressed={sound} onClick={toggleSound} />}

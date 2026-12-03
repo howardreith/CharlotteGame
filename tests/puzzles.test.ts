@@ -94,6 +94,6 @@ test("validation tolerates malformed, older, and partially corrupted saves", () 
     ...newProgress(), phase: "exploration", scene: "dock", records: ["I", "III"],
     dials: ["BELL", ...initialDials.slice(1)],
     notes: { principals: ["BASS", "", "", "", "", ""], understudies: ["", "", "", "", "", ""], pairs: ["C", "", "", "", "", ""] },
-    hintCounts: { wordplay: 3, adventure: 0, finale: 0 }, sound: true,
+    hintCounts: { wordplay: 3, adventure: 0 }, sound: true,
   });
 });

@@ -10,10 +10,10 @@ export const principalCast = [
 export const understudies = [
   { label: "A", clue: "A trumpet-like brass instrument", length: 6 },
   { label: "B", clue: "A killer whale", length: 4 },
-  { label: "C", clue: "The foundations of something", length: 5 },
-  { label: "D", clue: "To guide a vehicle", length: 5 },
-  { label: "E", clue: "A sudden worsening of a medical condition", length: 5 },
-  { label: "F", clue: "A cardboard container", length: 6 },
+  { label: "C", clue: "Liquids that are the opposite of acids.", length: 5 },
+  { label: "D", clue: "Control a ship's direction.", length: 5 },
+  { label: "E", clue: "A burst of gas and energy from the sun.", length: 5 },
+  { label: "F", clue: "A cardboard container, such as for milk.", length: 6 },
 ] as const;
 
 export type PairLabel = (typeof understudies)[number]["label"];
@@ -63,11 +63,6 @@ export const hints = {
     "The first experiment includes exactly two correct symbols. Which two symbols are missing from that experiment?",
     "STAR and ROSE both belong. The second experiment tells you that exactly one of CROWN and BELL belongs.",
     "Use the third record to establish KEY, then the fourth to exclude CROWN. The first record fixes KEY and BELL in place.",
-  ],
-  finale: [
-    "Some details live outside the frame.",
-    "A photograph can carry information about where it was made.",
-    "Inspect the original JPEG’s EXIF GPS information.",
   ],
 } as const;
 
