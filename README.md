@@ -40,7 +40,9 @@ Build with the base that matches the final URL. Serve the contents of `dist/` as
 | Domain root | `npm run build` | `npm run preview` |
 | GitHub Pages project | `npm run build -- --base=/CharlotteGame/` | `npm run preview -- --base=/CharlotteGame/` |
 
-For a future GitHub Pages deployment, configure Pages to publish from a GitHub Actions workflow, build with the project base above, and use `dist/` as the Pages artifact. The published entry URL would be `https://howardreith.github.io/CharlotteGame/`. Use that full entry URL when preparing the QR code. Serve `photograph.jpg` as an ordinary static JPEG and exclude it from image optimization or metadata stripping. [Vite's static deployment guide](https://vite.dev/guide/static-deploy.html#github-pages)
+GitHub Pages publishes from `main` through the [deployment workflow](.github/workflows/pages.yml). Use the live entry URL when preparing the QR code. [Play The Quiet Theatre](https://howardreith.github.io/CharlotteGame/)
+
+For other static hosts, serve `photograph.jpg` as an ordinary static JPEG and exclude it from image optimization or metadata stripping. [Vite's static deployment guide](https://vite.dev/guide/static-deploy.html#github-pages)
 
 ## Maintain the game
 
