@@ -17,12 +17,6 @@ Solve the clues and match each principal to the understudy that contains the sam
 
 The understudies appear as A, B, C, D, E, F, in that order.
 
-### Wordplay hints
-
-1. The two casts are connected by their letters.
-2. Rearrange each principal’s letters and add one to find an understudy.
-3. BASS can become BASES with an extra E. Keep the principals in their printed order.
-
 ## The island and the curtain
 
 Charlotte finds ten records across the four rooms. Each inspected record is copied into the journal, which also shows her numbered arrangement and scratch notes. The arrows on the artwork lead to adjoining rooms, and the island map can take her to any room.
@@ -53,14 +47,6 @@ The six numbered positions take six distinct emblems from KEY, BELL, MOON, CROWN
 
 The solution is **MOON · KEY · MASK · ROSE · BELL · STAR**. It is the only arrangement of 5,040 that satisfies all ten clues. Omitting the dock, library, observatory, or theatre clues leaves 8, 4, 19, or 4 arrangements respectively. Without the manifest, CROWN could occupy third. Without the coupling plate, BELL and MASK could exchange positions. The mechanism accepts the correct arrangement even with an incomplete journal.
 
-### Adventure hints
-
-1. Combine the two library notes. They establish an order for KEY, BELL, and STAR.
-2. KEY cannot be first. In that three-symbol order, KEY has only three possible positions, and so does STAR. Write those possibilities down.
-3. MOON is before ROSE but not next to it, and ROSE is not last. ROSE can therefore only be in position 3, 4, or 5.
-4. If ROSE were third, none of KEY's possible positions would work. If ROSE were fifth, none of STAR's possible positions would work.
-5. ROSE must be fourth. Its neighbor restrictions now place KEY second and STAR sixth. Use the remaining records to place MOON and BELL, then fill the last gap.
-
 ## The photograph
 
 The original JPEG points to the Charing Cross area in central London. Tell Charlotte what the prize is personally after she reports what she found. The prize is a London trip to see two musicals.
@@ -89,6 +75,6 @@ The display preview is copied to the small print on the stage and to the inspect
 
 Open **Settings → Restart → Restart game**. A resumed session also offers **Restart** on the **Welcome back** dialog. Closing the confirmation keeps the save. Restart clears the game's `quiet-theatre.progress.v1` and `quiet-theatre.progress.v2` keys for this origin. In a browser that blocks local storage, progress lasts for the open page.
 
-Version-one island saves keep the unlocked gate, room, wordplay work and hints, and preferences. The revised island starts with fresh records, an empty arrangement, and fresh adventure hints. A completed version-one save keeps photograph access.
+Version-one island saves keep the unlocked gate, room, wordplay work, and preferences. The revised island starts with fresh records and an empty arrangement. A completed version-one save keeps photograph access.
 
 Use a new browser profile or private window for a fresh start alongside a completed playthrough.

@@ -6,13 +6,12 @@ import { Inspection, Notebook, WorkingArrangement } from "./components/Notebook.
 import { IslandMap } from "./components/IslandMap.tsx";
 import { Mechanism } from "./components/Mechanism.tsx";
 import { Photograph } from "./components/Photograph.tsx";
-import { Hints } from "./components/Hints.tsx";
 import { Modal, type ModalView } from "./components/Modal.tsx";
 import { clues, type ClueId, type SceneId } from "./game/content.ts";
 import { hasProgress, loadProgress, progressReducer, saveProgress } from "./game/progress.ts";
 import { useIslandAudio } from "./game/audio.ts";
 
-type PanelName = "journal" | "map" | "hints" | "settings" | "mechanism" | "photograph" | "resume" | "restart";
+type PanelName = "journal" | "map" | "settings" | "mechanism" | "photograph" | "resume" | "restart";
 type Panel = { name: PanelName; parent?: Panel } | { name: "inspection"; record: ClueId; parent?: Panel };
 
 function ToolButton({ name, icon, onClick, pressed, count, compact }: {
@@ -42,7 +41,6 @@ export default function App() {
   const { phase, sound, highlight } = progress;
   const scene = progress.phase === "gate" ? null : progress.scene;
   const completion = progress.phase === "photograph" ? progress.completion : undefined;
-  const hintGroup = phase === "gate" ? "wordplay" : phase === "exploration" ? "adventure" : null;
   const audio = useIslandAudio(sound, scene === "dock" || scene === "observatory");
 
   useLayoutEffect(() => { saveProgress(progress); }, [progress]);
@@ -136,10 +134,6 @@ export default function App() {
             <button className="button button-paper" type="button" onClick={() => open("restart", true)}>Restart</button>
           </div>
         ) };
-      case "hints":
-        return hintGroup && { key: "hints", title: "Hints", size: "small", content: (
-          <Hints group={hintGroup} count={progress.hintCounts[hintGroup]} onReveal={() => dispatch({ type: "hint", group: hintGroup })} />
-        ) };
       case "map":
         return scene && { key: "map", title: "Island map", content: <IslandMap current={scene} onNavigate={navigate} /> };
       case "journal":
@@ -160,7 +154,7 @@ export default function App() {
             dispatch({ type: "select-symbol", index, symbol });
             audio.cue("click");
           }} onActivate={openCurtain} onJournal={() => open("journal", true)}
-            onHints={() => open("hints", true)} onPhotograph={() => open("photograph", true)} />
+            onPhotograph={() => open("photograph", true)} />
         ) };
       case "photograph":
         return phase === "photograph" ? { key: "photograph", title: "The photograph", variant: "photograph", size: "wide",
@@ -176,12 +170,13 @@ export default function App() {
       <header className="site-header">
         <div className="site-header-inner" data-adventure={phase !== "gate"}>
           <div className="wordmark"><Icon name="theatre" size={29} /><span>The Quiet Theatre</span></div>
-          <nav className="game-tools" aria-label="Game tools">
-            {phase === "photograph" && <ToolButton name="Photograph" icon="photo" onClick={() => open("photograph")} />}
-            {phase !== "gate" && <ToolButton name="Journal" icon="journal" count={progress.records.length} onClick={() => open("journal")} />}
-            {phase !== "gate" && <ToolButton name="Map" icon="map" onClick={() => open("map")} />}
-            {hintGroup && <ToolButton name="Hints" icon="hint" onClick={() => open("hints")} />}
-          </nav>
+          {phase !== "gate" && (
+            <nav className="game-tools" aria-label="Game tools">
+              {phase === "photograph" && <ToolButton name="Photograph" icon="photo" onClick={() => open("photograph")} />}
+              <ToolButton name="Journal" icon="journal" count={progress.records.length} onClick={() => open("journal")} />
+              <ToolButton name="Map" icon="map" onClick={() => open("map")} />
+            </nav>
+          )}
           <div className="preferences" role="group" aria-label="Preferences">
             {phase !== "gate" && <ToolButton compact name="Sound" icon={sound ? "sound" : "mute"} pressed={sound} onClick={toggleSound} />}
             <ToolButton compact name="Settings" icon="settings" onClick={() => open("settings")} />

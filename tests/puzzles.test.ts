@@ -114,7 +114,7 @@ test("validation tolerates malformed and partially corrupted saves", () => {
     ...newProgress(), phase: "exploration", scene: "dock", records: ["D1", "O3"], revisionPending: false,
     arrangement: ["BELL", null, null, null, null, null],
     notes: { principals: ["BASS", "", "", "", "", ""], understudies: ["", "", "", "", "", ""], pairs: ["C", "", "", "", "", ""] },
-    hintCounts: { wordplay: 3, adventure: 0 }, sound: true,
+    sound: true,
   });
 });
 
@@ -128,7 +128,7 @@ test("version one saves retain wordplay and preferences, and preserve earned pho
   assert.deepEqual(pending, {
     ...newProgress(), phase: "exploration", scene: "observatory", revisionPending: true,
     notes: { ...newProgress().notes, principals: ["BASS", "", "", "", "", ""], pairs: ["C", "", "", "", "", ""] },
-    hintCounts: { wordplay: 2, adventure: 0 }, sound: true, highlight: true,
+    sound: true, highlight: true,
   });
   assert.equal(decodeProgress(JSON.stringify({ ...old, phase: "photograph", dials: ["KEY", "BELL"] })).phase, "exploration");
 

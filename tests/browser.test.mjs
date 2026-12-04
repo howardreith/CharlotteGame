@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { chromium, devices } from "playwright";
 import sharp from "sharp";
 import { build, preview } from "vite";
-import { clueIds, clues, hints, symbols } from "../src/game/content.ts";
+import { clueIds, clues, symbols } from "../src/game/content.ts";
 import { checkPhotograph } from "../tools/check-photograph.mjs";
 
 const review = resolve("test-results/review");
@@ -210,6 +210,7 @@ test("desktop production playthrough, reloads and original JPEG at the project b
 
   await page.goto(projectUrl);
   await heading(page, "The Understudies");
+  assert.equal(await button(page, "Hints").count(), 0);
   for (const clue of [
     "Substances that neutralize acids.",
     "Control a ship's direction.",
@@ -236,27 +237,21 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   assert.equal(await principal.inputValue(), "BASS");
   assert.equal(await pair.inputValue(), "C");
 
-  await button(tools(page), "Hints").focus();
-  await page.keyboard.press("Enter");
-  assert.equal(await dialog(page).getByText("The two casts are connected by their letters.").count(), 0);
+  await button(page, "Settings").press("Enter");
+  await dialog(page).getByRole("heading", { name: "Settings", exact: true }).waitFor();
   await page.keyboard.press("Tab");
   assert.ok(await dialog(page).evaluate((element) => element.contains(document.activeElement)));
-  await button(dialog(page), "Reveal a hint").click();
-  assert.ok(await dialog(page).getByText("The two casts are connected by their letters.").isVisible());
-  assert.equal(await dialog(page).getByText(/Rearrange each principal/).count(), 0);
   await closeDialog(page);
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Hints");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Settings");
 
   await page.reload();
   await button(dialog(page), "Continue").click();
   assert.equal(await principal.inputValue(), "BASS");
   assert.equal(await understudy.inputValue(), "BASES");
   assert.equal(await pair.inputValue(), "C");
-  await button(tools(page), "Hints").click();
-  assert.ok(await dialog(page).getByText("The two casts are connected by their letters.").isVisible());
-  await closeDialog(page);
   await enterPassword(page);
 
+  assert.equal(await button(tools(page), "Hints").count(), 0);
   await screenshot(page, "02-landing-dock.png");
   assert.equal(await page.locator(".scene-frame figcaption").count(), 0);
   await inspect(page, "D3");
@@ -292,6 +287,7 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await closeDialog(page);
 
   await button(tooltip(page), "Inspect the curtain mechanism").press("Enter");
+  assert.equal(await button(dialog(page), "Hints").count(), 0);
   await button(dialog(page), "Activate").press("Enter");
   assert.ok(await dialog(page).getByText("Choose an emblem for each of the six positions.").isVisible());
   await position(page, 0).press("Enter");
@@ -330,13 +326,6 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await dialog(page).getByLabel("Scratch notes").fill(note);
   await page.keyboard.press("Escape");
   await checkArrangement(page, working);
-  await button(dialog(page), "Hints").press("Enter");
-  assert.equal(await dialog(page).getByText(hints.adventure[0], { exact: true }).count(), 0);
-  await button(dialog(page), "Reveal a hint").press("Enter");
-  assert.ok(await dialog(page).getByText(hints.adventure[0], { exact: true }).isVisible());
-  assert.equal(await dialog(page).getByText(hints.adventure[1], { exact: true }).count(), 0);
-  await page.keyboard.press("Escape");
-  await checkArrangement(page, working);
   assert.deepEqual(rewardResponses, []);
   assert.equal(await page.getByRole("link", { name: "Download photograph" }).count(), 0);
 
@@ -347,9 +336,6 @@ test("desktop production playthrough, reloads and original JPEG at the project b
   await checkArrangement(page, working);
   await button(dialog(page), "Journal").press("Enter");
   assert.equal(await dialog(page).getByLabel("Scratch notes").inputValue(), note);
-  await page.keyboard.press("Escape");
-  await button(dialog(page), "Hints").press("Enter");
-  assert.ok(await dialog(page).getByText(hints.adventure[0], { exact: true }).isVisible());
   await page.keyboard.press("Escape");
 
   await chooseArrangement(page, solution);
@@ -564,7 +550,7 @@ test("legacy saves migrate in the browser and an interrupted opening restores th
   assert.deepEqual(saved.current.records, []);
   assert.deepEqual(saved.current.arrangement, [null, null, null, null, null, null]);
   assert.equal(saved.current.journalNotes, "");
-  assert.deepEqual(saved.current.hintCounts, { wordplay: 1, adventure: 0 });
+  assert.equal(Object.hasOwn(saved.current, "hintCounts"), false);
   assert.equal(saved.current.notes.principals[0], "BASS");
   assert.equal(saved.current.notes.pairs[0], "C");
   assert.equal(saved.current.sound, true);

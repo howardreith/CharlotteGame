@@ -107,23 +107,6 @@ export const clues: Record<ClueId, Clue> = {
 export const mechanismPremise = "Seven emblems remain, but only six belong to the final company. Restore their order and the curtain will rise. The keeper left the final instructions among the island’s books, instruments, and backstage papers.";
 export const combinationRule = "Fill all six numbered positions with different symbols. One of the seven symbols will be left out. Read the arrangement in position order, 1 through 6.";
 
-export const hints = {
-  wordplay: [
-    "The two casts are connected by their letters.",
-    "Rearrange each principal’s letters and add one to find an understudy.",
-    "BASS can become BASES with an extra E. Keep the principals in their printed order.",
-  ],
-  adventure: [
-    "Combine the two library notes. They establish an order for KEY, BELL, and STAR.",
-    "KEY cannot be first. In that three-symbol order, KEY has only three possible positions, and so does STAR. Write those possibilities down.",
-    "MOON is before ROSE but not next to it, and ROSE is not last. ROSE can therefore only be in position 3, 4, or 5.",
-    "If ROSE were third, none of KEY's possible positions would work. If ROSE were fifth, none of STAR's possible positions would work.",
-    "ROSE must be fourth. Its neighbor restrictions now place KEY second and STAR sixth. Use the remaining records to place MOON and BELL, then fill the last gap.",
-  ],
-} as const;
-
-export type HintGroup = keyof typeof hints;
-
 export const finaleMessage = [
   "Every journey has a destination.",
   "When you stand in the place this photograph points to, your prize awaits.",

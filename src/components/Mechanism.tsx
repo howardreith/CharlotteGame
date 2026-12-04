@@ -11,13 +11,12 @@ const activationFeedback = {
   incorrect: "The curtain stays still. Try another arrangement.",
 };
 
-export function Mechanism({ arrangement, completion, onSelect, onActivate, onJournal, onHints, onPhotograph }: {
+export function Mechanism({ arrangement, completion, onSelect, onActivate, onJournal, onPhotograph }: {
   arrangement: Arrangement;
   completion?: "current" | "legacy";
   onSelect: (index: number, symbol: TheatreSymbol) => void;
   onActivate: () => void;
   onJournal: () => void;
-  onHints: () => void;
   onPhotograph: () => void;
 }) {
   const [activePosition, setActivePosition] = useState<number | null>(null);
@@ -106,7 +105,6 @@ export function Mechanism({ arrangement, completion, onSelect, onActivate, onJou
       {!completion && <p className="console-feedback" role="status">{feedback}</p>}
       <div className="console-actions">
         <button type="button" className="button button-dark" onClick={onJournal}><Icon name="journal" /> Journal</button>
-        {!completion && <button type="button" className="button button-dark" onClick={onHints}><Icon name="hint" /> Hints</button>}
         {completion ? (
           <button type="button" className="button button-gold" onClick={onPhotograph}><Icon name="photo" />Inspect the photograph</button>
         ) : (

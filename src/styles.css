@@ -108,7 +108,8 @@ svg { flex: none; }
 }
 .wordmark svg { color: var(--gold); }
 .game-tools, .preferences { display: flex; align-items: center; gap: 4px; }
-.preferences { border-left: 1px solid #4b3b2d; padding-left: 12px; }
+.preferences { padding-left: 12px; }
+.game-tools + .preferences { border-left: 1px solid #4b3b2d; }
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -461,10 +462,6 @@ svg { flex: none; }
 .settings-controls .button { justify-self: start; margin-top: 9px; }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--paper-line); min-height: 48px; cursor: pointer; }
 .setting input { width: 20px; height: 20px; margin: 0 6px 0 0; accent-color: var(--wine); }
-.hint-intro { margin: 0 0 13px; }
-.hint-list { margin: 0 0 15px; padding-inline-start: 1.45em; }
-.hint-list li { padding: 5px 0 8px 6px; }
-.hint-list li::marker { color: #6a3435; font-weight: 700; }
 
 .mechanism-rules { line-height: 1.33; margin-bottom: 16px; }
 .record-rules { margin-top: 8px; border: 1px solid #9c7b5373; border-radius: 4px; padding-inline: 10px; }

@@ -1,6 +1,6 @@
 import {
-  clueIds, clues, hints, positionNumbers, principalCast, sceneIds, understudies,
-  type Arrangement, type ClueId, type HintGroup, type PairLabel, type SceneId, type TheatreSymbol,
+  clueIds, clues, positionNumbers, principalCast, sceneIds, understudies,
+  type Arrangement, type ClueId, type PairLabel, type SceneId, type TheatreSymbol,
 } from "./content.ts";
 import { evaluateArrangement, isTheatreSymbol, opensDoor } from "./puzzles.ts";
 
@@ -23,7 +23,6 @@ type Common = {
   records: ClueId[];
   arrangement: Arrangement;
   journalNotes: string;
-  hintCounts: Record<HintGroup, number>;
   sound: boolean;
   highlight: boolean;
 };
@@ -46,7 +45,6 @@ export type ProgressAction =
   | { type: "acknowledge-revision" }
   | { type: "activate" }
   | { type: "finish-curtain" }
-  | { type: "hint"; group: HintGroup }
   | { type: "sound"; enabled: boolean }
   | { type: "highlight"; enabled: boolean }
   | { type: "restart" };
@@ -60,7 +58,6 @@ export function newProgress(): Progress {
       pairs: principalCast.map(() => ""),
     },
     records: [], arrangement: positionNumbers.map(() => null), journalNotes: "",
-    hintCounts: { wordplay: 0, adventure: 0 },
     sound: false, highlight: false,
   };
 }
@@ -68,7 +65,6 @@ export function newProgress(): Progress {
 export function hasProgress(state: Progress) {
   return state.phase !== "gate"
     || Object.values(state.notes).some((fields) => fields.some((value) => value.trim()))
-    || Object.values(state.hintCounts).some(Boolean)
     || state.sound || state.highlight;
 }
 
@@ -107,11 +103,6 @@ export function progressReducer(state: Progress, action: ProgressAction): Progre
         : state;
     case "finish-curtain":
       return state.phase === "mechanism-complete" ? { ...state, phase: "photograph", completion: "current" } : state;
-    case "hint":
-      return {
-        ...state,
-        hintCounts: { ...state.hintCounts, [action.group]: Math.min(state.hintCounts[action.group] + 1, hints[action.group].length) },
-      };
     case "sound":
       return { ...state, sound: action.enabled };
     case "highlight":
@@ -151,13 +142,6 @@ export function decodeProgress(raw: string): Progress {
   const notes = object(saved.notes);
   const pairLabels = understudies.map(({ label }) => label);
   const savedPairs: unknown[] = Array.isArray(notes.pairs) ? notes.pairs : [];
-  const hintCounts = object(saved.hintCounts);
-  const readHintCount = (group: HintGroup) => {
-    const count = hintCounts[group];
-    return typeof count === "number" && Number.isInteger(count)
-      ? Math.max(0, Math.min(count, hints[group].length))
-      : 0;
-  };
   const progress: Common = {
     ...fresh,
     notes: {
@@ -167,10 +151,6 @@ export function decodeProgress(raw: string): Progress {
         const pair = savedPairs[index];
         return isChoice(pairLabels, pair) ? pair : "";
       }),
-    },
-    hintCounts: {
-      wordplay: readHintCount("wordplay"),
-      adventure: legacy ? 0 : readHintCount("adventure"),
     },
     sound: saved.sound === true,
     highlight: saved.highlight === true,

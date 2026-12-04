@@ -46,8 +46,8 @@ For other static hosts, serve `photograph.jpg` as an ordinary static JPEG and ex
 
 ## Maintain the game
 
-- The owner guide contains the solutions, all hints, and the JPEG replacement procedure. It stays outside the site's build output and is visible in the public repository. [Owner guide](docs/Owner.md)
+- The owner guide contains the solutions and the JPEG replacement procedure. It stays outside the site's build output and is visible in the public repository. [Owner guide](docs/Owner.md)
 - The credits list the provenance of the art, sound, and fonts. [Art and audio credits](docs/Art-and-audio.md)
-- `src/game/content.ts` holds clue text, relational rules, hints, and symbols. `src/game/scenes.ts` holds the room art and hotspot positions. `src/game/puzzles.ts` and `src/game/progress.ts` handle evaluation and progress.
+- `src/game/content.ts` holds clue text, relational rules, and symbols. `src/game/scenes.ts` holds the room art and hotspot positions. `src/game/puzzles.ts` and `src/game/progress.ts` handle evaluation and progress.
 
 React and React DOM are the site's runtime dependencies. Vite builds the site and TypeScript checks the code. The local tooling uses Playwright for browser interaction, Sharp for preparing display assets and decoding the downloaded JPEG, ExifTool for writing GPS tags, and ExifReader to check them independently.
